@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Quanto resta, la media al giorno e un pulsante per le spese</string>
+    <string name="widget_preview_label">Ti restano</string>
+    <string name="add_expense">Aggiungi spesa</string>
+    <string name="import_screenshot">Importa in Tasmoney</string>
+</resources>

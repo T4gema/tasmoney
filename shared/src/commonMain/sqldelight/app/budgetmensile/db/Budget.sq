@@ -1,0 +1,576 @@
+import kotlin.Boolean;
+import kotlin.time.Instant;
+import kotlinx.datetime.LocalDate;
+
+CREATE TABLE period (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  start_date TEXT AS LocalDate NOT NULL UNIQUE,
+  -- Prossimo stipendio previsto, scelto dall'utente: serve alla media al giorno.
+  next_payday TEXT AS LocalDate NOT NULL,
+  -- Vuota finché il periodo è aperto.
+  end_date TEXT AS LocalDate,
+  -- Vale solo finché nel periodo non c'è un'entrata: poi il budget si ricava da quella.
+  budget_cents INTEGER NOT NULL,
+  -- Regola 50/30/20: necessità e sfizi; il resto è risparmio.
+  needs_pct INTEGER NOT NULL DEFAULT 50,
+  wants_pct INTEGER NOT NULL DEFAULT 30
+);
+
+CREATE TABLE expense (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  period_id INTEGER NOT NULL REFERENCES period(id),
+  -- Negativo per un rimborso.
+  amount_cents INTEGER NOT NULL,
+  note TEXT NOT NULL,
+  category TEXT,
+  date TEXT AS LocalDate NOT NULL,
+  created_at INTEGER AS Instant NOT NULL,
+  -- Spesa fissa che questa spesa ha pagato, se c'è.
+  bill_id INTEGER REFERENCES bill(id),
+  -- Conto da cui è uscita, se indicato.
+  account_id INTEGER REFERENCES account(id),
+  -- Necessità o sfizio; vuoto se da smistare.
+  need INTEGER AS Boolean
+);
+
+-- Spese fisse: si ripetono in ogni periodo e restano da parte finché non sono pagate.
+CREATE TABLE bill (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  category TEXT,
+  account_id INTEGER REFERENCES account(id),
+  need INTEGER AS Boolean
+);
+
+-- Il saldo è quello dichiarato dall'utente in opened_at più ciò che è successo dopo.
+CREATE TABLE account (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  opening_cents INTEGER NOT NULL,
+  opened_on TEXT AS LocalDate NOT NULL,
+  opened_at INTEGER AS Instant NOT NULL,
+  -- Vuoto per la liquidità.
+  pillar_id INTEGER REFERENCES pillar(id),
+  -- Rendimento annuo lordo, in centesimi di punto percentuale; vuoto se il conto non rende.
+  rate_bp INTEGER,
+  -- Tasse trattenute sugli interessi, in centesimi di punto percentuale.
+  tax_bp INTEGER NOT NULL DEFAULT 0
+);
+
+-- Entrata se from_id è vuoto, altrimenti giroconto. Un giroconto non è mai una spesa.
+CREATE TABLE movement (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  amount_cents INTEGER NOT NULL,
+  from_id INTEGER REFERENCES account(id),
+  to_id INTEGER REFERENCES account(id),
+  note TEXT NOT NULL,
+  date TEXT AS LocalDate NOT NULL,
+  created_at INTEGER AS Instant NOT NULL
+);
+
+CREATE TABLE pillar (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  -- Traguardo facoltativo, per esempio per il fondo emergenza.
+  goal_cents INTEGER
+);
+
+-- Strumento finanziario. Quote in centomilionesimi, prezzi in milionesimi di centesimo.
+CREATE TABLE holding (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  pillar_id INTEGER NOT NULL REFERENCES pillar(id),
+  name TEXT NOT NULL,
+  -- Vuota se l'utente indica solo il valore totale: allora costo e prezzo sono totali.
+  quantity INTEGER,
+  cost INTEGER,
+  price INTEGER NOT NULL,
+  -- Peso voluto nel pilastro, in centesimi di punto percentuale.
+  target_bp INTEGER,
+  opened_on TEXT AS LocalDate NOT NULL,
+  opened_at INTEGER AS Instant NOT NULL,
+  priced_on TEXT AS LocalDate NOT NULL,
+  -- Strumento quotato da cui prendere il prezzo: codice ISIN e tipo (E, S, B).
+  isin TEXT,
+  kind TEXT,
+  -- Contratto di borsa da cui viene il prezzo; vuoto se l'ha scritto l'utente.
+  quoted_at INTEGER AS Instant
+);
+
+-- Un prezzo al giorno per gli strumenti posseduti. Il resto dei file di borsa non si conserva.
+CREATE TABLE quote (
+  isin TEXT NOT NULL,
+  day TEXT AS LocalDate NOT NULL,
+  price INTEGER NOT NULL,
+  PRIMARY KEY (isin, day)
+);
+
+-- Acquisto se gli importi sono positivi, vendita se negativi.
+CREATE TABLE trade (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  holding_id INTEGER NOT NULL REFERENCES holding(id),
+  account_id INTEGER REFERENCES account(id),
+  amount_cents INTEGER NOT NULL,
+  quantity INTEGER,
+  date TEXT AS LocalDate NOT NULL,
+  created_at INTEGER AS Instant NOT NULL
+);
+
+-- Patrimonio a fine mese, per pilastro. Il pilastro 0 è la liquidità.
+CREATE TABLE snapshot (
+  month TEXT NOT NULL,
+  pillar_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  cents INTEGER NOT NULL,
+  PRIMARY KEY (month, pillar_id)
+);
+
+-- Patrimonio totale all'ultima apertura di ogni giorno, per il grafico.
+CREATE TABLE worth_day (
+  day TEXT AS LocalDate NOT NULL PRIMARY KEY,
+  cents INTEGER NOT NULL
+);
+
+-- App (o screenshot) da cui arrivano i pagamenti, con il conto scelto l'ultima volta.
+CREATE TABLE source (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  account_id INTEGER REFERENCES account(id),
+  blocked INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+-- Pagamento letto e non ancora confermato. Il testo della notifica non si conserva, solo la sua impronta.
+CREATE TABLE detected (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  source_id TEXT NOT NULL REFERENCES source(id),
+  -- Negativo per un'entrata.
+  amount_cents INTEGER NOT NULL,
+  merchant TEXT NOT NULL,
+  date TEXT AS LocalDate NOT NULL,
+  posted_at INTEGER AS Instant NOT NULL,
+  fingerprint INTEGER NOT NULL,
+  done INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+-- Preferenze dell'app, per esempio la mascotte.
+CREATE TABLE setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE INDEX expense_period ON expense(period_id);
+
+lastInsertId:
+SELECT last_insert_rowid();
+
+openPeriod:
+SELECT * FROM period WHERE end_date IS NULL;
+
+closedPeriods:
+SELECT * FROM period WHERE end_date IS NOT NULL ORDER BY start_date DESC;
+
+periodById:
+SELECT * FROM period WHERE id = ?;
+
+periodForDate:
+SELECT * FROM period WHERE start_date <= :date ORDER BY start_date DESC LIMIT 1;
+
+previousPeriod:
+SELECT * FROM period WHERE start_date < :date ORDER BY start_date DESC LIMIT 1;
+
+insertPeriod:
+INSERT INTO period(start_date, next_payday, budget_cents, needs_pct, wants_pct) VALUES (?, ?, ?, ?, ?);
+
+closePeriod:
+UPDATE period SET end_date = :endDate WHERE id = :id;
+
+updateBudget:
+UPDATE period SET budget_cents = :budgetCents WHERE id = :id;
+
+updateDates:
+UPDATE period SET start_date = :startDate, next_payday = :nextPayday WHERE id = :id;
+
+expensesOf:
+SELECT * FROM expense WHERE period_id = ? ORDER BY date DESC, created_at DESC, id DESC;
+
+spentIn:
+SELECT COALESCE(SUM(amount_cents), 0) FROM expense WHERE period_id = ?;
+
+countExpensesBefore:
+SELECT COUNT(*) FROM expense WHERE date < :date;
+
+insertExpense:
+INSERT INTO expense(period_id, amount_cents, note, category, date, created_at, bill_id, account_id, need) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+expenseById:
+SELECT * FROM expense WHERE id = ?;
+
+updateExpense:
+UPDATE expense SET period_id = :periodId, amount_cents = :amountCents, note = :note, category = :category, date = :date,
+  account_id = :accountId, need = :need
+WHERE id = :id;
+
+deleteExpense:
+DELETE FROM expense WHERE id = ?;
+
+-- Ogni spesa appartiene al periodo più recente iniziato entro la sua data.
+reassignExpenses:
+UPDATE expense SET period_id = (
+  SELECT period.id FROM period WHERE period.start_date <= expense.date ORDER BY period.start_date DESC LIMIT 1
+);
+
+setting:
+SELECT value FROM setting WHERE key = ?;
+
+setSetting:
+INSERT OR REPLACE INTO setting(key, value) VALUES (?, ?);
+
+allPeriods:
+SELECT * FROM period ORDER BY start_date;
+
+allExpenses:
+SELECT * FROM expense ORDER BY date, created_at, id;
+
+deleteAllExpenses:
+DELETE FROM expense;
+
+deleteAllPeriods:
+DELETE FROM period;
+
+restorePeriod:
+INSERT INTO period(id, start_date, next_payday, end_date, budget_cents, needs_pct, wants_pct) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+restoreExpense:
+INSERT INTO expense(id, period_id, amount_cents, note, category, date, created_at, bill_id, account_id, need) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+bills:
+SELECT * FROM bill ORDER BY amount_cents DESC, name;
+
+billById:
+SELECT * FROM bill WHERE id = ?;
+
+insertBill:
+INSERT INTO bill(name, amount_cents, category, account_id, need) VALUES (?, ?, ?, ?, ?);
+
+updateBill:
+UPDATE bill SET name = :name, amount_cents = :amountCents, category = :category, account_id = :accountId, need = :need
+WHERE id = :id;
+
+unlinkBill:
+UPDATE expense SET bill_id = NULL WHERE bill_id = ?;
+
+deleteBill:
+DELETE FROM bill WHERE id = ?;
+
+deleteAllBills:
+DELETE FROM bill;
+
+restoreBill:
+INSERT INTO bill(id, name, amount_cents, category, account_id, need) VALUES (?, ?, ?, ?, ?, ?);
+
+unpaidBillsTotal:
+SELECT COALESCE(SUM(amount_cents), 0) FROM bill
+WHERE id NOT IN (SELECT bill_id FROM expense WHERE period_id = ? AND bill_id IS NOT NULL);
+
+paidBillsTotal:
+SELECT COALESCE(SUM(amount_cents), 0) FROM expense WHERE period_id = ? AND bill_id IS NOT NULL;
+
+countPayments:
+SELECT COUNT(*) FROM expense WHERE period_id = :periodId AND bill_id = :billId;
+
+frequentCategories:
+SELECT category FROM expense WHERE category IS NOT NULL GROUP BY category ORDER BY COUNT(*) DESC, MAX(id) DESC LIMIT 6;
+
+categoryForNote:
+SELECT category FROM expense WHERE lower(note) = lower(:note) AND category IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+-- Ciò che precede il saldo dichiarato è già compreso in quel saldo.
+accountBalances:
+SELECT account.id, account.name,
+  account.opening_cents
+  + COALESCE((
+    SELECT SUM(CASE WHEN m.to_id = account.id THEN m.amount_cents ELSE -m.amount_cents END) FROM movement m
+    WHERE (m.to_id = account.id OR m.from_id = account.id)
+      AND (m.date > account.opened_on OR (m.date = account.opened_on AND m.created_at >= account.opened_at))
+  ), 0)
+  - COALESCE((
+    SELECT SUM(e.amount_cents) FROM expense e
+    WHERE e.account_id = account.id
+      AND (e.date > account.opened_on OR (e.date = account.opened_on AND e.created_at >= account.opened_at))
+  ), 0)
+  - COALESCE((
+    SELECT SUM(t.amount_cents) FROM trade t
+    WHERE t.account_id = account.id
+      AND (t.date > account.opened_on OR (t.date = account.opened_on AND t.created_at >= account.opened_at))
+  ), 0) AS balance_cents,
+  account.pillar_id
+FROM account ORDER BY account.id;
+
+allAccounts:
+SELECT * FROM account ORDER BY id;
+
+insertAccount:
+INSERT INTO account(name, opening_cents, opened_on, opened_at, pillar_id, rate_bp, tax_bp) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+updateAccount:
+UPDATE account SET name = :name, pillar_id = :pillarId, rate_bp = :rateBp, tax_bp = :taxBp WHERE id = :id;
+
+setBalance:
+UPDATE account SET opening_cents = :cents, opened_on = :openedOn, opened_at = :openedAt WHERE id = :id;
+
+adjustOpening:
+UPDATE account SET opening_cents = opening_cents + :deltaCents WHERE id = :id;
+
+unlinkExpenses:
+UPDATE expense SET account_id = NULL WHERE account_id = ?;
+
+unlinkBills:
+UPDATE bill SET account_id = NULL WHERE account_id = ?;
+
+unlinkIncome:
+UPDATE movement SET to_id = NULL WHERE from_id IS NULL AND to_id = ?;
+
+deleteTransfersOf:
+DELETE FROM movement WHERE from_id = :id OR (from_id IS NOT NULL AND to_id = :id);
+
+deleteAccount:
+DELETE FROM account WHERE id = ?;
+
+deleteAllAccounts:
+DELETE FROM account;
+
+restoreAccount:
+INSERT INTO account(id, name, opening_cents, opened_on, opened_at, pillar_id, rate_bp, tax_bp) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+expensesOfAccount:
+SELECT * FROM expense WHERE account_id = ? ORDER BY date DESC, created_at DESC, id DESC;
+
+lastExpenseAccount:
+SELECT account_id FROM expense WHERE account_id IS NOT NULL AND bill_id IS NULL ORDER BY id DESC LIMIT 1;
+
+movements:
+SELECT * FROM movement ORDER BY date DESC, created_at DESC, id DESC;
+
+insertMovement:
+INSERT INTO movement(amount_cents, from_id, to_id, note, date, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+updateMovement:
+UPDATE movement SET amount_cents = :amountCents, from_id = :fromId, to_id = :toId, note = :note, date = :date WHERE id = :id;
+
+deleteMovement:
+DELETE FROM movement WHERE id = ?;
+
+deleteAllMovements:
+DELETE FROM movement;
+
+restoreMovement:
+INSERT INTO movement(id, amount_cents, from_id, to_id, note, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+spentByMonth:
+SELECT substr(date, 1, 7) AS month, COALESCE(SUM(amount_cents), 0) AS cents FROM expense GROUP BY substr(date, 1, 7);
+
+incomeByMonth:
+SELECT substr(date, 1, 7) AS month, COALESCE(SUM(amount_cents), 0) AS cents FROM movement
+WHERE from_id IS NULL GROUP BY substr(date, 1, 7);
+
+pillars:
+SELECT * FROM pillar ORDER BY id;
+
+insertPillar:
+INSERT INTO pillar(name, goal_cents) VALUES (?, ?);
+
+updatePillar:
+UPDATE pillar SET name = :name, goal_cents = :goalCents WHERE id = :id;
+
+countHoldings:
+SELECT COUNT(*) FROM holding WHERE pillar_id = ?;
+
+freeAccountsOf:
+UPDATE account SET pillar_id = NULL WHERE pillar_id = ?;
+
+deletePillar:
+DELETE FROM pillar WHERE id = ?;
+
+deleteAllPillars:
+DELETE FROM pillar;
+
+restorePillar:
+INSERT INTO pillar(id, name, goal_cents) VALUES (?, ?, ?);
+
+holdings:
+SELECT * FROM holding ORDER BY id;
+
+insertHolding:
+INSERT INTO holding(pillar_id, name, quantity, cost, price, target_bp, opened_on, opened_at, priced_on, isin, kind)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+describeHolding:
+UPDATE holding SET pillar_id = :pillarId, name = :name, target_bp = :targetBp,
+  quoted_at = CASE WHEN isin IS :isin THEN quoted_at END, isin = :isin, kind = :kind WHERE id = :id;
+
+declareHolding:
+UPDATE holding SET quantity = :quantity, cost = :cost, price = :price, opened_on = :openedOn, opened_at = :openedAt,
+  priced_on = :openedOn WHERE id = :id;
+
+setPrice:
+UPDATE holding SET price = :price, priced_on = :pricedOn WHERE id = :id;
+
+confirmPrice:
+UPDATE holding SET priced_on = :pricedOn WHERE id = :id;
+
+deleteHolding:
+DELETE FROM holding WHERE id = ?;
+
+deleteAllHoldings:
+DELETE FROM holding;
+
+restoreHolding:
+INSERT INTO holding(id, pillar_id, name, quantity, cost, price, target_bp, opened_on, opened_at, priced_on, isin, kind)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+setQuote:
+UPDATE holding SET price = :price, priced_on = :day, quoted_at = :at
+WHERE isin = :isin AND quantity IS NOT NULL AND (quoted_at IS NULL OR quoted_at < :at);
+
+saveQuote:
+INSERT OR REPLACE INTO quote(isin, day, price) VALUES (?, ?, ?);
+
+quotesOf:
+SELECT * FROM quote WHERE isin = ? ORDER BY day;
+
+previousQuote:
+SELECT * FROM quote WHERE isin = :isin AND day < :day ORDER BY day DESC LIMIT 1;
+
+allQuotes:
+SELECT * FROM quote ORDER BY isin, day;
+
+forgetQuotes:
+DELETE FROM quote WHERE day < :before OR isin NOT IN (SELECT isin FROM holding WHERE isin IS NOT NULL);
+
+deleteAllQuotes:
+DELETE FROM quote;
+
+trades:
+SELECT * FROM trade ORDER BY date, created_at, id;
+
+insertTrade:
+INSERT INTO trade(holding_id, account_id, amount_cents, quantity, date, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+updateTrade:
+UPDATE trade SET account_id = :accountId, amount_cents = :amountCents, quantity = :quantity, date = :date WHERE id = :id;
+
+deleteTrade:
+DELETE FROM trade WHERE id = ?;
+
+deleteTradesOf:
+DELETE FROM trade WHERE holding_id = ?;
+
+unlinkTrades:
+UPDATE trade SET account_id = NULL WHERE account_id = ?;
+
+deleteAllTrades:
+DELETE FROM trade;
+
+restoreTrade:
+INSERT INTO trade(id, holding_id, account_id, amount_cents, quantity, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+snapshots:
+SELECT * FROM snapshot ORDER BY month DESC, pillar_id;
+
+deleteSnapshot:
+DELETE FROM snapshot WHERE month = ?;
+
+insertSnapshot:
+INSERT INTO snapshot(month, pillar_id, name, cents) VALUES (?, ?, ?, ?);
+
+deleteAllSnapshots:
+DELETE FROM snapshot;
+
+worthDays:
+SELECT * FROM worth_day ORDER BY day;
+
+saveWorthDay:
+INSERT OR REPLACE INTO worth_day(day, cents) VALUES (?, ?);
+
+deleteAllWorthDays:
+DELETE FROM worth_day;
+
+setPlan:
+UPDATE period SET needs_pct = :needs, wants_pct = :wants WHERE id = :id;
+
+setNeed:
+UPDATE expense SET need = :need WHERE id = :id;
+
+incomeBetween:
+SELECT COALESCE(SUM(amount_cents), 0) FROM movement
+WHERE from_id IS NULL AND date >= :start AND (:end IS NULL OR date <= :end);
+
+-- Giroconti dalla liquidità verso i pilastri, meno quelli al contrario.
+movedToPillars:
+SELECT COALESCE(SUM(CASE
+  WHEN a.pillar_id IS NULL AND b.pillar_id IS NOT NULL THEN m.amount_cents
+  WHEN a.pillar_id IS NOT NULL AND b.pillar_id IS NULL THEN -m.amount_cents
+  ELSE 0 END), 0)
+FROM movement m JOIN account a ON a.id = m.from_id JOIN account b ON b.id = m.to_id
+WHERE m.date >= :start AND (:end IS NULL OR m.date <= :end);
+
+-- Acquisti pagati dalla liquidità, meno le vendite che vi tornano.
+investedFromCash:
+SELECT COALESCE(SUM(t.amount_cents), 0) FROM trade t JOIN account a ON a.id = t.account_id
+WHERE a.pillar_id IS NULL AND t.date >= :start AND (:end IS NULL OR t.date <= :end);
+
+needForNote:
+SELECT need FROM expense WHERE lower(note) = lower(:note) AND need IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+needForCategory:
+SELECT need FROM expense WHERE lower(category) = lower(:category) AND need IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+sameAmountBetween:
+SELECT COUNT(*) FROM expense WHERE amount_cents = :cents AND date >= :start AND date <= :end;
+
+sources:
+SELECT * FROM source ORDER BY name;
+
+addSource:
+INSERT OR IGNORE INTO source(id, name, account_id, blocked) VALUES (?, ?, NULL, 0);
+
+blockSource:
+UPDATE source SET blocked = :blocked WHERE id = :id;
+
+setSourceAccount:
+UPDATE source SET account_id = :accountId WHERE id = :id;
+
+unlinkSources:
+UPDATE source SET account_id = NULL WHERE account_id = ?;
+
+pending:
+SELECT detected.*, source.name AS source_name, source.account_id AS account_id FROM detected
+JOIN source ON source.id = detected.source_id
+WHERE done = 0 AND blocked = 0 ORDER BY date DESC, posted_at DESC, detected.id DESC;
+
+detectedLike:
+SELECT * FROM detected WHERE posted_at >= :after AND posted_at <= :before AND amount_cents = :cents;
+
+insertDetected:
+INSERT INTO detected(source_id, amount_cents, merchant, date, posted_at, fingerprint) VALUES (?, ?, ?, ?, ?, ?);
+
+nameDetected:
+UPDATE detected SET merchant = :merchant WHERE id = :id;
+
+finishDetected:
+UPDATE detected SET done = 1 WHERE id = ?;
+
+forgetOldDetected:
+DELETE FROM detected WHERE posted_at < ?;
+
+deleteAllDetected:
+DELETE FROM detected;
+
+deleteAllSources:
+DELETE FROM source;
+
+insertPastPeriod:
+INSERT INTO period(start_date, next_payday, end_date, budget_cents) VALUES (?, ?, ?, ?);
+
+deleteSetting:
+DELETE FROM setting WHERE key = ?;

@@ -1,0 +1,380 @@
+package app.budgetmensile.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+
+/** Azioni che aprono una finestra di sistema, diversa su ogni piattaforma. */
+class FileActions(
+    val updateQuotes: () -> Unit = {},
+    val exportCsv: () -> Unit = {},
+    val saveBackup: () -> Unit = {},
+    val openBackup: () -> Unit = {},
+    val addWidget: () -> Unit = {},
+    val openNotificationAccess: () -> Unit = {},
+    val pickScreenshot: () -> Unit = {},
+    val openSheet: () -> Unit = {},
+)
+
+@Composable
+fun App(state: BudgetState, files: FileActions) =
+    CompositionLocalProvider(LocalStrings provides state.strings, LocalMoney provides state.money) {
+        Content(state, files)
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Content(state: BudgetState, files: FileActions) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            state.message = null
+        }
+    }
+    val screen = state.screen
+    val detail = (screen as? Screen.Detail)?.let { s -> state.closed.find { it.period.id == s.periodId } }
+    val account = (screen as? Screen.Account)?.let { s -> state.accounts.find { it.id == s.id } }
+    // Conto appena eliminato.
+    if (screen is Screen.Account && account == null) LaunchedEffect(screen) { state.screen = Screen.Accounts }
+    val position = (screen as? Screen.Holding)?.let { s -> state.positions.find { it.id == s.id } }
+    if (screen is Screen.Holding && position == null) LaunchedEffect(screen) { state.screen = Screen.Worth }
+    val tab = screen == Screen.Worth || screen == Screen.Home || screen == Screen.Accounts || screen == Screen.History
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        text = when (screen) {
+                            Screen.Home -> t.home
+                            Screen.Accounts -> t.accounts
+                            is Screen.Account -> account?.name.orEmpty()
+                            Screen.Worth -> t.worth
+                            is Screen.Holding -> position?.name.orEmpty()
+                            Screen.History -> t.history
+                            Screen.Bills -> t.bills
+                            Screen.Expenses -> t.expenses
+                            Screen.Inbox -> t.inbox
+                            is Screen.Detail -> detail?.let { t.period(it.period) }.orEmpty()
+                            Screen.Settings -> t.settings
+                        },
+                    )
+                },
+                navigationIcon = {
+                    if (!tab) {
+                        IconButton(onClick = state::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t.back) }
+                    }
+                },
+                actions = {
+                    if (screen == Screen.Home) {
+                        IconButton(onClick = { state.screen = Screen.Settings }) {
+                            Icon(Icons.Default.Settings, t.settings)
+                        }
+                    }
+                    if (position != null) {
+                        IconButton(onClick = { state.sheet = Sheet.EditHolding(position) }) {
+                            Icon(Icons.Default.Edit, t.editHolding)
+                        }
+                    }
+                    if (account != null) {
+                        IconButton(onClick = { state.sheet = Sheet.EditAccount(account) }) {
+                            Icon(Icons.Default.Edit, t.editAccount)
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = { if (tab) Tabs(state) },
+        floatingActionButton = {
+            val bills = screen == Screen.Bills
+            if (bills || (screen == Screen.Home || screen == Screen.Expenses) && state.open != null) {
+                ExtendedFloatingActionButton(
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                    onClick = { state.sheet = if (bills) Sheet.NewBill else Sheet.NewExpense() },
+                    icon = { Icon(Icons.Default.Add, if (bills) t.newBill else t.addExpense) },
+                    text = { Text(if (bills) t.newBill else t.expense) },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 640.dp)) {
+                when (screen) {
+                    Screen.Home -> HomeScreen(state)
+                    Screen.Accounts -> AccountsScreen(state)
+                    is Screen.Account -> account?.let { AccountScreen(it, state) }
+                    Screen.Worth -> WorthScreen(state, files)
+                    is Screen.Holding -> position?.let { HoldingScreen(it, state) }
+                    Screen.History -> HistoryScreen(state)
+                    is Screen.Detail -> detail?.let { DetailScreen(it, state) }
+                    Screen.Bills -> BillsScreen(state)
+                    Screen.Expenses -> ExpensesScreen(state)
+                    Screen.Inbox -> InboxScreen(state)
+                    Screen.Settings -> SettingsScreen(state, files)
+                }
+            }
+        }
+    }
+    state.sheet?.let { BudgetSheet(it, state) }
+    state.pendingRestore?.let { backup ->
+        Confirm(
+            t.restoreTitle, t.restoreText(backup.periods.size, backup.expenses.size), t.replace,
+            { state.pendingRestore = null }, state::confirmRestore,
+        )
+    }
+    // Anche quando si aggiunge uno strumento o si riaccendono i prezzi automatici.
+    LaunchedEffect(state.quotedIsins) { state.updateQuotes(now = false) }
+    // Solo con la schermata davanti agli occhi: in secondo piano l'app non scarica nulla.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (screen == Screen.Worth || screen is Screen.Holding) LaunchedEffect(lifecycle, state.quotedIsins) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { state.followPrices() }
+    }
+    if (state.explainNotifications) {
+        Confirm(t.readNotifications, t.readNotificationsText, t.goOn, { state.explainNotifications = false }) {
+            state.explainNotifications = false
+            files.openNotificationAccess()
+        }
+    }
+    state.pendingSheet?.let { (_, result) ->
+        Confirm(t.sheetTitle, t.sheetText(result), t.importAction, { state.pendingSheet = null }, state::confirmSheet)
+    }
+}
+
+@Composable
+private fun Confirm(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+    modifier = Modifier.dialogBorder(),
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { TextButton(onClick = onConfirm) { Text(action) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel) } },
+)
+
+@Composable
+private fun Tabs(state: BudgetState) = Column {
+    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+    NavigationBar {
+        listOf(
+            Triple(Screen.Home, t.home, Icons.Default.Home),
+            Triple(Screen.Accounts, t.accounts, BankIcon),
+            Triple(Screen.Worth, t.worth, ChartIcon),
+            Triple(Screen.History, t.history, Icons.AutoMirrored.Filled.List),
+        ).forEach { (screen, label, icon) ->
+            NavigationBarItem(
+                selected = state.screen == screen,
+                onClick = { state.screen = screen },
+                icon = { Icon(icon, null) },
+                label = { Text(label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                    indicatorColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+        }
+    }
+}
+
+private fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
+
+private val ChartIcon = icon("Chart", "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z")
+private val BankIcon = icon(
+    "Bank",
+    "M12 2 2 7v3h20V7zM4 12h3v6H4zM10.500 12h3v6h-3zM17 12h3v6h-3zM2 20h20v2H2z",
+)
+
+/** Su fondo nero i dialoghi non avrebbero contorno. */
+@Composable
+private fun Modifier.dialogBorder() =
+    border(1.5.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.extraLarge)
+
+@Composable
+private fun SettingsScreen(state: BudgetState, files: FileActions) {
+    var undoing by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        ListItem(
+            supportingContent = { Text(t.mascotHint) },
+            trailingContent = { Switch(checked = state.mascot, onCheckedChange = null) },
+            modifier = Modifier.toggleable(state.mascot, role = Role.Switch, onValueChange = state::enableMascot),
+        ) { Text(t.mascot) }
+        ListItem(
+            supportingContent = { Text(t.planTipsHint) },
+            trailingContent = { Switch(checked = state.planTips, onCheckedChange = null) },
+            modifier = Modifier.toggleable(state.planTips, role = Role.Switch, onValueChange = state::enablePlanTips),
+        ) { Text(t.planTips) }
+        Choice(t.theme, ThemeMode.entries, state.themeMode, { t.theme(it) }, state::chooseTheme)
+        Choice(t.look, Look.entries, state.look, { t.look(it) }, state::chooseLook)
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        Action(t.currency, state.currency) { choosing = true }
+        if (choosing) CurrencyDialog(state) { choosing = false }
+        if (state.canAddWidget) Action(t.addWidget, t.addWidgetHint, files.addWidget)
+        HorizontalDivider()
+        ListItem(
+            supportingContent = { Text(t.autoQuotesHint) },
+            trailingContent = { Switch(checked = state.autoQuotes, onCheckedChange = null) },
+            modifier = Modifier.toggleable(state.autoQuotes, role = Role.Switch, onValueChange = state::enableAutoQuotes),
+        ) { Text(t.autoQuotes) }
+        if (state.autoQuotes) ListItem(
+            supportingContent = { Text(t.onlyWifiHint) },
+            trailingContent = { Switch(checked = state.quotesOnlyOnWifi, onCheckedChange = null) },
+            modifier = Modifier.toggleable(state.quotesOnlyOnWifi, role = Role.Switch, onValueChange = state::enableOnlyWifi),
+        ) { Text(t.onlyWifi) }
+        HorizontalDivider()
+        PaymentSettings(state, files)
+        HorizontalDivider()
+        Action(t.exportCsv, t.exportCsvHint, files.exportCsv)
+        Action(t.importSheet, t.importSheetHint, files.openSheet)
+        if (state.canUndoImport) Action(t.undoImport, t.undoImportHint) { undoing = true }
+        if (undoing) Confirm(t.undoImport + "?", t.undoImportText, t.undoImport, { undoing = false }) {
+            undoing = false
+            state.undoImport()
+        }
+        Action(t.saveBackup, t.saveBackupHint, files.saveBackup)
+        Action(t.restoreBackup, t.restoreBackupHint, files.openBackup)
+        HorizontalDivider()
+        Text(
+            t.privacy + "\n\n" + t.credits,
+            Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val links = LocalUriHandler.current
+        Action(t.sourceCode, PROJECT_URL) { links.openUri("https://$PROJECT_URL") }
+    }
+}
+
+/** I termini della licenza chiedono di mantenerlo nelle versioni modificate. */
+private const val PROJECT_URL = "github.com/T4gema/tasmoney"
+
+@Composable
+private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) =
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(title)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { FilterChip(it == selected, onClick = { onPick(it) }, label = { Text(label(it)) }) }
+        }
+    }
+
+@Composable
+private fun PaymentSettings(state: BudgetState, files: FileActions) {
+    if (state.canReadNotifications) ListItem(
+        supportingContent = { Text(t.readNotificationsHint) },
+        trailingContent = { Switch(checked = state.readsNotifications, onCheckedChange = null) },
+        modifier = Modifier.toggleable(
+            state.readsNotifications, role = Role.Switch, onValueChange = state::enableNotifications,
+        ),
+    ) { Text(t.readNotifications) }
+    Action(t.importScreenshot, t.importScreenshotHint, files.pickScreenshot)
+    if (state.sources.isNotEmpty()) {
+        Text(t.knownApps, Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)
+        state.sources.forEach { source ->
+            ListItem(
+                supportingContent = state.accountName(source.account_id)?.let { { Text(it) } },
+                trailingContent = { Switch(checked = !source.blocked, onCheckedChange = null) },
+                modifier = Modifier.toggleable(!source.blocked, role = Role.Switch) { state.block(source.id, !it) },
+            ) { Text(source.name) }
+        }
+    }
+}
+
+@Composable
+private fun Action(title: String, detail: String, onClick: () -> Unit) = ListItem(
+    supportingContent = { Text(detail) },
+    modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+) { Text(title) }
+
+@Composable
+private fun CurrencyDialog(state: BudgetState, close: () -> Unit) = AlertDialog(
+    modifier = Modifier.dialogBorder(),
+    onDismissRequest = close,
+    title = { Text(t.currency) },
+    text = {
+        Column {
+            if (state.open != null) Text(t.currencyNote)
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(state.selectableCurrencies(), key = { it.code }) { option ->
+                    ListItem(
+                        supportingContent = { Text(option.name) },
+                        trailingContent = { if (option.code == state.currency) Icon(Icons.Default.Check, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.selectable(option.code == state.currency, role = Role.RadioButton) {
+                            state.chooseCurrency(option.code)
+                            close()
+                        },
+                    ) { Text(option.code) }
+                }
+            }
+        }
+    },
+    confirmButton = { TextButton(onClick = close) { Text(t.cancel) } },
+)

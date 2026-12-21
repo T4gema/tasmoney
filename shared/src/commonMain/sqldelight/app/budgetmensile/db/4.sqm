@@ -1,0 +1,27 @@
+-- Dalla versione 4 alla 5: regola 50/30/20 e pagamenti rilevati.
+ALTER TABLE period ADD COLUMN needs_pct INTEGER NOT NULL DEFAULT 50;
+ALTER TABLE period ADD COLUMN wants_pct INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE expense ADD COLUMN need INTEGER;
+ALTER TABLE bill ADD COLUMN need INTEGER;
+
+-- Le spese fisse sono quasi sempre necessità; si può cambiare.
+UPDATE bill SET need = 1;
+UPDATE expense SET need = 1 WHERE bill_id IS NOT NULL;
+
+CREATE TABLE source (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  account_id INTEGER REFERENCES account(id),
+  blocked INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE detected (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  source_id TEXT NOT NULL REFERENCES source(id),
+  amount_cents INTEGER NOT NULL,
+  merchant TEXT NOT NULL,
+  date TEXT NOT NULL,
+  posted_at INTEGER NOT NULL,
+  fingerprint INTEGER NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0
+);

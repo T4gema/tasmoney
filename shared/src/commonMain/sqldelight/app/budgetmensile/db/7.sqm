@@ -1,0 +1,5 @@
+-- Dalla versione 7 alla 8: patrimonio giorno per giorno, per il grafico.
+CREATE TABLE worth_day (
+  day TEXT NOT NULL PRIMARY KEY,
+  cents INTEGER NOT NULL
+);

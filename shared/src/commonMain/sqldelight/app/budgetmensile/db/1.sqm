@@ -1,0 +1,12 @@
+-- Dalla versione 1 alla 2: spese fisse e valuta.
+CREATE TABLE bill (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  category TEXT
+);
+
+ALTER TABLE expense ADD COLUMN bill_id INTEGER REFERENCES bill(id);
+
+-- Chi usava già l'app aveva solo l'euro.
+INSERT INTO setting(key, value) SELECT 'currency', 'EUR' WHERE EXISTS (SELECT 1 FROM period);

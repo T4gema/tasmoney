@@ -1,0 +1,11 @@
+-- Dalla versione 6 alla 7: prezzi di borsa.
+ALTER TABLE holding ADD COLUMN isin TEXT;
+ALTER TABLE holding ADD COLUMN kind TEXT;
+ALTER TABLE holding ADD COLUMN quoted_at INTEGER;
+
+CREATE TABLE quote (
+  isin TEXT NOT NULL,
+  day TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  PRIMARY KEY (isin, day)
+);

@@ -1,0 +1,39 @@
+-- Dalla versione 3 alla 4: pilastri, strumenti, operazioni e storico del patrimonio.
+CREATE TABLE pillar (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  goal_cents INTEGER
+);
+
+CREATE TABLE holding (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  pillar_id INTEGER NOT NULL REFERENCES pillar(id),
+  name TEXT NOT NULL,
+  quantity INTEGER,
+  cost INTEGER,
+  price INTEGER NOT NULL,
+  target_bp INTEGER,
+  opened_on TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  priced_on TEXT NOT NULL
+);
+
+CREATE TABLE trade (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  holding_id INTEGER NOT NULL REFERENCES holding(id),
+  account_id INTEGER REFERENCES account(id),
+  amount_cents INTEGER NOT NULL,
+  quantity INTEGER,
+  date TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE snapshot (
+  month TEXT NOT NULL,
+  pillar_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  cents INTEGER NOT NULL,
+  PRIMARY KEY (month, pillar_id)
+);
+
+ALTER TABLE account ADD COLUMN pillar_id INTEGER REFERENCES pillar(id);
