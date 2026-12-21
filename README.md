@@ -12,18 +12,46 @@ A personal budget, expense and net worth tracker for Android and iPhone. No acco
 
 *Made-up data.*
 
-> **Work in progress.** The app is not on Google Play or the App Store yet. Save a backup now and then. Code comments are in Italian; the app speaks English and Italian.
+> **Work in progress.** Code comments are in Italian; the app speaks English and Italian.
 
 ## Download
 
-**[Get the latest version](https://github.com/T4gema/tasmoney/releases/latest)**
+| Android 8 or later | iPhone, iOS 16 or later |
+| --- | --- |
+| **[Tasmoney-android.apk](https://github.com/T4gema/tasmoney/releases/latest/download/Tasmoney-android.apk)** | **[Tasmoney-iPhone-unsigned.ipa](https://github.com/T4gema/tasmoney/releases/latest/download/Tasmoney-iPhone-unsigned.ipa)** |
 
-- **Android 8 or later:** download `Tasmoney-android.apk`, open it and allow installing from that source. Install new versions over the old one to keep your data.
-- **iPhone, iOS 16 or later:** `Tasmoney-iPhone-unsigned.ipa` is not signed, so it does not install by itself. Sign it with your own Apple ID, for example with Sideloadly. With a free Apple account you have to sign it again every 7 days.
+All versions and changes: [Releases](https://github.com/T4gema/tasmoney/releases). The app is free, but it is not on Google Play or the App Store yet, so it installs by hand. Save a backup in the app now and then.
 
-The Android app is signed with this certificate (SHA-256):
+### Install on Android
+
+1. Open the APK link above on your phone, then open the downloaded file.
+2. If Android asks, allow installing apps from your browser or file manager.
+3. Later versions install over the old one and keep your data.
+
+**"App blocked to protect your device"?** Google Play Protect blocks apps from outside the Play Store that ask for sensitive permissions. Tasmoney asks to read notifications, to find your payments. You can:
+
+- **Install it from a computer with a USB cable.** Turn on *Developer options > USB debugging* on the phone, then run `adb install Tasmoney-android.apk` ([adb](https://developer.android.com/tools/releases/platform-tools) is free from Google). This is how the app was tested on a Samsung phone without being blocked, but Google could change this.
+- Or wait for the Google Play version.
+
+Do not turn Play Protect off to install it.
+
+The APK is signed with this certificate (SHA-256). Every update must have the same one:
 
 `3ccca34424e394590d95d76a7920851b93ee307003a0168956c3df2186bd7d8a`
+
+### Install on iPhone
+
+Apple only lets you install apps that are signed. The IPA above is not, so you sign it yourself with your own Apple ID; it is free. You need a Mac or a Windows PC and a cable.
+
+1. Install [Sideloadly](https://sideloadly.io) on the computer. On Windows it also needs iTunes and iCloud from Apple's website, not from the Microsoft Store.
+2. Connect the iPhone, unlock it and tap *Trust this computer*.
+3. Open Sideloadly, drop `Tasmoney-iPhone-unsigned.ipa` in it, type your Apple ID and press **Start**. Your Apple ID goes only to Apple; if you prefer, use a second Apple ID made for this.
+4. On the iPhone: *Settings > General > VPN & Device Management*, tap your Apple ID and then *Trust*.
+5. On iOS 16 or later, turn on *Settings > Privacy & Security > Developer Mode* and restart when asked.
+
+With a free Apple ID the app stops opening after **7 days**: connect the iPhone and press Start again with the same Apple ID. Your data stays. With a paid developer account ($99 a year) it lasts one year.
+
+On iPhone, Tasmoney reads payments from screenshots only: iOS does not let apps read notifications. The home screen widget is Android only.
 
 ## What it does
 
