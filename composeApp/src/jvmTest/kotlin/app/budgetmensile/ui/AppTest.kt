@@ -485,6 +485,15 @@ class AppTest {
         state.screen = Screen.Worth
         screen { shot("en-net-worth") }
         screen { reach("World ETF"); shot("en-investments") }
+        // Per la GIF del README: schermate intere, poi scorse come su un telefono.
+        notify("Payment", "You spent €12.40 at Corner Bakery", "Bank")
+        notify("Bank", "You received €150.00 from Anna Smith", "Bank")
+        state.screen = Screen.Home
+        tall("gif-home", 1900)
+        state.screen = Screen.Worth
+        tall("gif-worth", 2200)
+        state.screen = Screen.Inbox
+        tall("gif-inbox", 892)
         state.screen = Screen.Settings
         screen { onNodeWithText("Source code and credits").performScrollTo().assertIsDisplayed(); shot("en-settings") }
     }

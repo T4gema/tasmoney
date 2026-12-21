@@ -4,7 +4,9 @@
 
 A personal budget, expense and net worth tracker for Android and iPhone. No account, no ads, no tracking: your data stays on your phone.
 
-**[Website](https://t4gema.github.io/tasmoney/)** · **[Italiano](https://t4gema.github.io/tasmoney/it/)**
+**[Download](#download)** · **[Website](https://t4gema.github.io/tasmoney/)** · **[Italiano](https://t4gema.github.io/tasmoney/it/)** · **[Ideas and questions](https://github.com/T4gema/tasmoney/discussions)**
+
+<p align="center"><img src="docs/images/demo.gif" width="300" alt="Tasmoney: budget until payday, net worth chart, investments and payments to confirm"></p>
 
 | Budget until payday | Net worth over time | Savings and investments |
 | --- | --- | --- |
