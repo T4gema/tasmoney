@@ -211,7 +211,7 @@ private fun Content(state: BudgetState, files: FileActions) {
 }
 
 @Composable
-private fun Confirm(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+internal fun Confirm(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
     modifier = Modifier.dialogBorder(),
     onDismissRequest = onDismiss,
     title = { Text(title) },
@@ -335,6 +335,7 @@ private fun PaymentSettings(state: BudgetState, files: FileActions) {
         ),
     ) { Text(t.readNotifications) }
     Action(t.importScreenshot, t.importScreenshotHint, files.pickScreenshot)
+    Action(t.inbox, t.inboxHint) { state.screen = Screen.Inbox }
     if (state.sources.isNotEmpty()) {
         Text(t.knownApps, Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)
         state.sources.forEach { source ->

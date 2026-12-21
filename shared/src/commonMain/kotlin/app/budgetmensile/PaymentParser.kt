@@ -23,7 +23,14 @@ private val PAID = words(
         "charged|debit|withdraw|you sent|transaction|pago|compra|gastad|paiement|achat|bezahl|zahlung|abbuchung|lastschrift",
 )
 private val RECEIVED = words(
-    "ricevut|accredit|in arrivo|stipendio|rimborso|rimborsat|storno|received|credited|incoming|salary|refund|recibid|reçu|erhalten|gutschrift",
+    "ricevut[oi](?!\\p{L})|accredit|in arrivo|stipendio|rimborso|rimborsat|storno|received|credited|incoming|salary|refund|recibid|reçu|erhalten|gutschrift",
+)
+/** Un rimborso resta un'entrata anche se il testo nomina l'acquisto. */
+private val REFUND = words("rimborso|rimborsat|storno|refund")
+/** Dicono che i soldi sono usciti, a differenza di "pagamento" o "bonifico", che valgono nei due versi. */
+private val OUT = words(
+    "speso|addebit|acquist|hai pagato|preliev|prelevat|hai inviato|ricevuto il tuo pagamento|spent|you paid|purchase|charged|debit|withdraw|" +
+        "you sent|received your payment|gastad|compra|achat|abbuchung|lastschrift",
 )
 private val NOT_DONE = words(
     "rifiutat|negat[oa]|non autorizzat|non riuscit|non andat|fallit|annullat|declined|refused|failed|cancel|insufficient|abgelehnt|rechazad|refusé|" +
@@ -86,11 +93,20 @@ class PaymentParser(private val money: MoneyFormat, currency: String) {
             val sentence = before.substring(before.indexOfLast { it == '\n' || it == ';' }.coerceAtLeast(before.lastIndexOf(". ")) + 1)
             !BALANCE.containsMatchIn(sentence.takeLast(40))
         } ?: return null
-        val income = RECEIVED.containsMatchIn(lower) || found.sign == '+'
+        val income = found.sign == '+' || found.sign == null && isIncome(lower, found.range)
         // Google Wallet scrive il negozio nel titolo e, sotto, solo importo e carta.
         val known = income || PAID.containsMatchIn(lower) || found.sign == '-' || MASKED_CARD.containsMatchIn(full)
         if (!known) return null
         return Payment(if (income) -found.cents else found.cents, merchant(title, text, app))
+    }
+
+    /** Se il testo parla sia di entrate sia di uscite, vale la parola più vicina all'importo. */
+    private fun isIncome(text: String, amount: IntRange): Boolean {
+        if (REFUND.containsMatchIn(text)) return true
+        fun distance(words: Regex) = words.findAll(text)
+            .minOfOrNull { if (it.range.last < amount.first) amount.first - it.range.last else it.range.first - amount.last }
+        val received = distance(RECEIVED) ?: return false
+        return received < (distance(OUT) ?: Int.MAX_VALUE)
     }
 
     private fun merchant(title: String, text: String, app: String): String {
@@ -148,10 +164,9 @@ class PaymentParser(private val money: MoneyFormat, currency: String) {
             if (BALANCE.containsMatchIn(around) || NOT_DONE.containsMatchIn(around)) continue
             rows += Row(found.cents, found.sign, names.firstOrNull()?.let(::tidy).orEmpty(), date ?: heading)
         }
-        // Se le uscite hanno il meno, ciò che non ha segno è un'entrata.
-        val minusMeansOut = rows.any { it.sign == '-' }
+        // Un meno sottile può sfuggire a chi legge l'immagine: senza segno è un'entrata solo se lo dice il nome.
         return rows.map {
-            val income = it.sign == '+' || it.sign == null && minusMeansOut
+            val income = it.sign == '+' || it.sign == null && RECEIVED.containsMatchIn(it.merchant.lowercase())
             Payment(if (income) -it.cents else it.cents, it.merchant, it.date)
         }
     }

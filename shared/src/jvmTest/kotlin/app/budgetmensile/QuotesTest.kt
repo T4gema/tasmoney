@@ -101,6 +101,19 @@ class QuotesTest {
         assertFailsWith<BudgetException> { repo.addHolding(pillar, "X", 1, null, 1, null, today, "IE00B4L5Y984", InstrumentKind.Etf) }
     }
 
+    @Test fun aRestoredPriceDoesNotGoBack() {
+        repo.addPillar("Lungo")
+        repo.addHolding(repo.pillars("").last().id, "ETF", 100_000_000, null, 1, null, today, etf, InstrumentKind.Etf)
+        apply("a", quote(12_000_000_000, 17))
+        apply("b", quote(12_100_000_000, 18))
+        repo.restore(repo.exportBackup())
+        // Dopo il ripristino si rilegge il file del giorno prima.
+        apply("a", quote(12_000_000_000, 17))
+        assertEquals(12_100L to today, repo.positions().single().run { valueCents to pricedOn })
+        repo.applyQuotes(repo.quoteRequests(now = true).last(), QuoteFile(null, mapOf(etf to quote(12_200_000_000, 18))), today)
+        assertEquals(12_200L to 200L, repo.positions().single().run { valueCents to changeCents })
+    }
+
     @Test fun nothingIsKeptForWhatIsNoLongerOwned() {
         repo.addPillar("Lungo")
         repo.addHolding(repo.pillars("").last().id, "ETF", 100_000_000, null, 1, null, today, etf, InstrumentKind.Etf)

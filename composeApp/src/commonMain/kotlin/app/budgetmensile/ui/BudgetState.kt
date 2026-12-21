@@ -33,6 +33,10 @@ import app.budgetmensile.applyQuotes
 import app.budgetmensile.autoQuotes
 import app.budgetmensile.blockSource
 import app.budgetmensile.canUndoImport
+import app.budgetmensile.discard
+import app.budgetmensile.discarded
+import app.budgetmensile.flip
+import app.budgetmensile.resume
 import app.budgetmensile.db.Bill
 import app.budgetmensile.db.Expense
 import app.budgetmensile.db.Movement
@@ -197,6 +201,9 @@ class BudgetState(
     val positions: List<Position> get() = pillars.flatMap { it.positions }
     var pending by mutableStateOf<List<Pending>>(emptyList())
         private set
+    /** Scartati di recente, da riprendere se è stato un errore. */
+    var discarded by mutableStateOf(emptyList<Pending>())
+        private set
     var sources by mutableStateOf<List<Source>>(emptyList())
         private set
     var readsNotifications by mutableStateOf(false)
@@ -262,6 +269,7 @@ class BudgetState(
         worth = repo.worthHistory()
         worthPoints = repo.worthPoints()
         pending = repo.pending()
+        discarded = repo.discarded()
         sources = repo.sources()
         readsNotifications = repo.readNotifications && platform.readsNotifications
         canOfferNotifications = canReadNotifications && repo.readNotifications && !platform.readsNotifications
@@ -360,7 +368,16 @@ class BudgetState(
     fun registerAll() = certain().forEach { register(it) }
 
     fun dismiss(p: Pending) {
-        save { finish(p) }
+        save { this.discard(p) }
+    }
+
+    fun resume(p: Pending) {
+        save { this.resume(p) }
+    }
+
+    /** Corregge un'uscita letta come entrata, o il contrario. */
+    fun flip(p: Pending) {
+        save { this.flip(p) }
     }
 
     fun block(source: String, blocked: Boolean) {

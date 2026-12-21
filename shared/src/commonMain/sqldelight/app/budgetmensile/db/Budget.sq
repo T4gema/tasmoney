@@ -149,7 +149,9 @@ CREATE TABLE detected (
   date TEXT AS LocalDate NOT NULL,
   posted_at INTEGER AS Instant NOT NULL,
   fingerprint INTEGER NOT NULL,
-  done INTEGER AS Boolean NOT NULL DEFAULT 0
+  done INTEGER AS Boolean NOT NULL DEFAULT 0,
+  -- Scartato, non registrato: si può riprendere.
+  dismissed INTEGER AS Boolean NOT NULL DEFAULT 0
 );
 
 -- Preferenze dell'app, per esempio la mascotte.
@@ -430,7 +432,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 setQuote:
 UPDATE holding SET price = :price, priced_on = :day, quoted_at = :at
-WHERE isin = :isin AND quantity IS NOT NULL AND (quoted_at IS NULL OR quoted_at < :at);
+WHERE isin = :isin AND quantity IS NOT NULL AND CASE
+  WHEN quoted_at IS NOT NULL THEN quoted_at < :at
+  -- Dopo un ripristino l'ora non si conosce: non si torna a un giorno precedente a quelli già letti.
+  ELSE NOT EXISTS (SELECT 1 FROM quote WHERE quote.isin = :isin AND quote.day > :day)
+END;
 
 saveQuote:
 INSERT OR REPLACE INTO quote(isin, day, price) VALUES (?, ?, ?);
@@ -548,8 +554,14 @@ SELECT detected.*, source.name AS source_name, source.account_id AS account_id F
 JOIN source ON source.id = detected.source_id
 WHERE done = 0 AND blocked = 0 ORDER BY date DESC, posted_at DESC, detected.id DESC;
 
+discarded:
+SELECT detected.*, source.name AS source_name, source.account_id AS account_id FROM detected
+JOIN source ON source.id = detected.source_id
+WHERE dismissed = 1 AND blocked = 0 ORDER BY date DESC, posted_at DESC, detected.id DESC LIMIT 30;
+
+-- Il segno può essere stato corretto a mano.
 detectedLike:
-SELECT * FROM detected WHERE posted_at >= :after AND posted_at <= :before AND amount_cents = :cents;
+SELECT * FROM detected WHERE posted_at >= :after AND posted_at <= :before AND amount_cents IN (:cents, -:cents);
 
 insertDetected:
 INSERT INTO detected(source_id, amount_cents, merchant, date, posted_at, fingerprint) VALUES (?, ?, ?, ?, ?, ?);
@@ -559,6 +571,15 @@ UPDATE detected SET merchant = :merchant WHERE id = :id;
 
 finishDetected:
 UPDATE detected SET done = 1 WHERE id = ?;
+
+dismissDetected:
+UPDATE detected SET done = 1, dismissed = 1 WHERE id = ?;
+
+resumeDetected:
+UPDATE detected SET done = 0, dismissed = 0 WHERE id = ?;
+
+flipDetected:
+UPDATE detected SET amount_cents = -amount_cents WHERE id = ?;
 
 forgetOldDetected:
 DELETE FROM detected WHERE posted_at < ?;

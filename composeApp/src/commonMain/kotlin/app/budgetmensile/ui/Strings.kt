@@ -206,7 +206,19 @@ class Strings(private val language: Language) {
     val asRefund = s("Refund", "Rimborso")
     val discard = s("Discard", "Scarta")
     fun registerAll(count: Int) = s("Log all ($count)", "Registra tutte ($count)")
-    fun exclude(app: String) = s("Ignore $app", "Ignora $app")
+    fun exclude(app: String) = s("Stop reading $app", "Non leggere più $app")
+    fun excludeText(app: String) = s(
+        "New payments from $app won't be detected, and those waiting here will be hidden. You can turn it back on from this screen.",
+        "I nuovi pagamenti di $app non verranno rilevati e quelli in attesa qui saranno nascosti. Puoi riattivarla da questa schermata.",
+    )
+    val excluded = s("Apps not read", "App non lette")
+    val excludedHint = s("Turn it back on to see its waiting payments", "Riattivala per rivedere i suoi pagamenti in attesa")
+    val readAgain = s("Turn on", "Riattiva")
+    val discarded = s("Discarded", "Scartati")
+    val resume = s("Put back", "Riprendi")
+    val isExpense = s("It's an expense", "È una spesa")
+    val isIncome = s("It's income", "È un'entrata")
+    val inboxHint = s("Confirm, correct, or put back what you discarded", "Conferma, correggi o riprendi ciò che hai scartato")
     val maybeDuplicate = s("You may have logged this already", "Forse l'hai già registrata")
     val unknownShop = s("Payment", "Pagamento")
     val paymentFound = s("Payment detected", "Pagamento rilevato")

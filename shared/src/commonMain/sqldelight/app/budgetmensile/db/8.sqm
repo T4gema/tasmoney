@@ -1,0 +1,2 @@
+-- Dalla versione 8 alla 9: i pagamenti scartati si possono riprendere.
+ALTER TABLE detected ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0;

@@ -23,13 +23,20 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.budgetmensile.Mood
 import app.budgetmensile.SCREENSHOT
 import app.budgetmensile.db.Pending
+import kotlin.math.absoluteValue
 
 /** Pagamenti letti da notifiche e screenshot. Nulla si registra senza un tocco. */
 @Composable
@@ -54,10 +61,38 @@ fun InboxScreen(state: BudgetState) = LazyColumn(
         Button(onClick = state::registerAll, Modifier.fillMaxWidth()) { Text(t.registerAll(certain)) }
     }
     items(state.pending, key = { it.id }) { PendingCard(it, state) }
+    val excluded = state.sources.filter { it.blocked }
+    if (excluded.isNotEmpty()) item { Section(t.excluded) }
+    items(excluded, key = { it.id }) { source ->
+        SmallRow(source.name, t.excludedHint, t.readAgain) { state.block(source.id, false) }
+    }
+    if (state.discarded.isNotEmpty()) item { Section(t.discarded) }
+    items(state.discarded, key = { it.id }) { p ->
+        val amount = (if (p.amount_cents < 0) "+" else "") + money(p.amount_cents.absoluteValue)
+        SmallRow(p.merchant.ifEmpty { t.unknownShop }, "$amount · ${t.relative(p.date, state.today)}", t.resume) { state.resume(p) }
+    }
+}
+
+@Composable
+private fun Section(title: String) =
+    Text(title, Modifier.padding(top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+
+@Composable
+private fun SmallRow(title: String, detail: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+        Text(title)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    TextButton(onClick = onClick) { Text(action) }
 }
 
 @Composable
 private fun PendingCard(p: Pending, state: BudgetState) = Column(Modifier.fillMaxWidth().panel().padding(16.dp)) {
+    var excluding by rememberSaveable { mutableStateOf(false) }
+    if (excluding) Confirm(t.exclude(p.source_name) + "?", t.excludeText(p.source_name), t.exclude(p.source_name), { excluding = false }) {
+        excluding = false
+        state.block(p.source_id, true)
+    }
     val income = p.amount_cents < 0
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -93,9 +128,10 @@ private fun PendingCard(p: Pending, state: BudgetState) = Column(Modifier.fillMa
         OutlinedButton(
             onClick = { state.sheet = if (income) Sheet.NewIncome(from = p) else Sheet.NewExpense(from = p) },
         ) { Text(t.edit) }
+        OutlinedButton(onClick = { state.flip(p) }) { Text(if (income) t.isExpense else t.isIncome) }
         TextButton(onClick = { state.dismiss(p) }) { Text(t.discard) }
         if (p.source_id != SCREENSHOT) {
-            TextButton(onClick = { state.block(p.source_id, true) }) { Text(t.exclude(p.source_name)) }
+            TextButton(onClick = { excluding = true }) { Text(t.exclude(p.source_name)) }
         }
     }
 }

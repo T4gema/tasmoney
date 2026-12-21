@@ -12,7 +12,18 @@ A personal budget, expense and net worth tracker for Android and iPhone. No acco
 
 *Made-up data.*
 
-> **Work in progress.** The app is not on Google Play or the App Store yet, so for now you build it from source. Code comments are in Italian; the app speaks English and Italian.
+> **Work in progress.** The app is not on Google Play or the App Store yet. Save a backup now and then. Code comments are in Italian; the app speaks English and Italian.
+
+## Download
+
+**[Get the latest version](https://github.com/T4gema/tasmoney/releases/latest)**
+
+- **Android 8 or later:** download `Tasmoney-android.apk`, open it and allow installing from that source. Install new versions over the old one to keep your data.
+- **iPhone, iOS 16 or later:** `Tasmoney-iPhone-unsigned.ipa` is not signed, so it does not install by itself. Sign it with your own Apple ID, for example with Sideloadly. With a free Apple account you have to sign it again every 7 days.
+
+The Android app is signed with this certificate (SHA-256):
+
+`3ccca34424e394590d95d76a7920851b93ee307003a0168956c3df2186bd7d8a`
 
 ## What it does
 
@@ -54,6 +65,8 @@ Kotlin Multiplatform with Compose Multiplatform and SQLDelight.
 ## Data sources
 
 Prices: © Euronext N.V., delayed. Instrument names: ESMA, FIRDS register. This is not financial advice.
+
+Built with Kotlin, Compose Multiplatform, AndroidX and SQLDelight (Apache License 2.0). On Android, screenshots are read by Google ML Kit, which is not open source and runs on the phone.
 
 ## In italiano
 

@@ -20,6 +20,9 @@ private val MEMORY = 60.days
 
 fun BudgetRepository.pending(): List<Pending> = q.pending().executeAsList()
 
+/** Scartati negli ultimi 60 giorni. */
+fun BudgetRepository.discarded(): List<Pending> = q.discarded(::Pending).executeAsList()
+
 fun BudgetRepository.sources(): List<Source> = q.sources().executeAsList().filter { it.id != SCREENSHOT }
 
 fun BudgetRepository.blockSource(id: String, blocked: Boolean) {
@@ -39,7 +42,7 @@ fun BudgetRepository.detect(
     val fingerprint = raw.hashCode().toLong()
     val near = q.detectedLike(postedAt - SAME_NOTIFICATION, postedAt + SAME_NOTIFICATION, payment.amountCents).executeAsList()
     if (near.any { it.source_id == sourceId && it.fingerprint == fingerprint }) return@transactionWithResult false
-    val twin = near.firstOrNull { it.source_id != sourceId && (it.posted_at - postedAt).absoluteValue <= SAME_PAYMENT }
+    val twin = near.firstOrNull { it.amount_cents == payment.amountCents && it.source_id != sourceId && (it.posted_at - postedAt).absoluteValue <= SAME_PAYMENT }
     if (twin != null) {
         if (twin.merchant.isEmpty() && payment.merchant.isNotEmpty()) q.nameDetected(payment.merchant, twin.id)
         return@transactionWithResult false
@@ -82,7 +85,14 @@ private fun near(a: LocalDate, b: LocalDate) = (a.toEpochDays() - b.toEpochDays(
 fun BudgetRepository.alreadyRecorded(amountCents: Long, date: LocalDate): Boolean =
     q.sameAmountBetween(amountCents, date.minus(1, DateTimeUnit.DAY), date.plus(1, DateTimeUnit.DAY)).executeAsOne() > 0
 
-/** Confermato o scartato: non si ripropone più. Se confermato, ricorda il conto per le prossime volte. */
+fun BudgetRepository.discard(p: Pending) = q.dismissDetected(p.id)
+
+fun BudgetRepository.resume(p: Pending) = q.resumeDetected(p.id)
+
+/** Letto come entrata, ma era un'uscita; o il contrario. */
+fun BudgetRepository.flip(p: Pending) = q.flipDetected(p.id)
+
+/** Confermato: non si ripropone più, e ricorda il conto per le prossime volte. */
 fun BudgetRepository.finish(p: Pending, accountId: Long? = null) {
     q.finishDetected(p.id)
     if (accountId != null) q.setSourceAccount(accountId, p.source_id)

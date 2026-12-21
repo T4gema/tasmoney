@@ -44,6 +44,26 @@ class PaymentParserTest {
         ok(-200000, "", "Accredito stipendio", "+2.000,00 € sul tuo conto")
     }
 
+    @Test fun spendingIsNotMistakenForIncome() {
+        ok(1832, "Esselunga", "Banca", "Hai speso 18,32 € presso Esselunga. Scarica la ricevuta")
+        ok(1832, "Esselunga", "Ricevuta", "Pagamento di 18,32 € presso Esselunga")
+        ok(4500, "Q8", "Banca", "Addebito di 45,00 € presso Q8. Il cashback sarà accreditato a gennaio")
+        ok(2000, "", "Banca", "Abbiamo ricevuto il tuo pagamento di 20,00 €")
+        ok(-2000, "Mario Rossi", "Banca", "Hai ricevuto 20,00 € da Mario Rossi per acquisto regalo")
+        ok(-1500, "", "Banca", "Storno acquisto 15,00 €")
+    }
+
+    @Test fun aMissedMinusIsStillAnExpense() = assertEquals(
+        listOf(Payment(1250, "Pizzeria"), Payment(4000, "Benzina"), Payment(-2500, "Mario Rossi")),
+        it.screenshot(
+            listOf(
+                box("Pizzeria", 50, 300), box("-12,50", 800, 300), box("Benzina", 50, 600), box("40,00", 800, 600),
+                box("Mario Rossi", 50, 900), box("+25,00", 800, 900),
+            ),
+            today,
+        ),
+    )
+
     @Test fun whatIsNotAPaymentIsIgnored() {
         no("Offerta", "Solo oggi paghi 19,99 € invece di 40 €, sconto del 50%")
         no("Pagamento rifiutato", "Il pagamento di 18,32 € presso Esselunga è stato rifiutato")

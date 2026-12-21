@@ -531,6 +531,31 @@ class AppTest {
         }
     }
 
+    @Test fun discardedPaymentsAndExcludedAppsComeBack() {
+        fill()
+        notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA")
+        state.screen = Screen.Inbox
+        screen {
+            onNodeWithText("Scarta").performClick()
+            assertEquals(0, state.pending.size)
+            onNodeWithText("Riprendi").performClick()
+            assertEquals(1, state.pending.size)
+            onNodeWithText("È un'entrata").performClick()
+            assertEquals(-1_832, state.pending.single().amount_cents)
+            onNodeWithText("È una spesa").performClick()
+            // Una notifica corretta e poi riletta non si ripropone.
+            assertNull(notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA"))
+            onNodeWithText("Non leggere più Banca").performClick()
+            assertEquals(1, state.pending.size)
+            onNodeWithText("Annulla").performClick()
+            onNodeWithText("Non leggere più Banca").performClick()
+            onAllNodesWithText("Non leggere più Banca")[1].performClick()
+            assertEquals(0, state.pending.size)
+            onNodeWithText("Riattiva").performClick()
+            assertEquals(1_832, state.pending.single().amount_cents)
+        }
+    }
+
     @Test fun detectedPaymentCanBeCorrectedBeforeSaving() {
         fill()
         notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA")
@@ -652,8 +677,12 @@ class AppTest {
         screen { state.sheet = Sheet.EditPlan; shotSheet("35-divisione", "Cambia la divisione") }
         screen { state.sheet = Sheet.SortExpenses; shotSheet("36-smista", "Necessità o sfizio?") }
         state.sheet = null
+        notify("Banca", "Pagamento di 7,00 € presso Edicola")
+        state.dismiss(state.pending.first { it.merchant == "Edicola" })
+        notify("Bar Roma", "3,00 € con Visa ••1234", "Altra banca")
+        state.block("Altra banca", true)
         state.screen = Screen.Inbox
-        tall("37-da-confermare", 1000)
+        tall("37-da-confermare", 1300)
         state.screen = Screen.History
         tall("38-storico", 1100)
         tall("c3-storico", 1500, look = Look.Color)

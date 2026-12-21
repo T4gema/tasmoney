@@ -11,11 +11,11 @@ android {
         }
     }
     defaultConfig {
-        applicationId = "app.budgetmensile"
+        applicationId = "io.github.t4gema.tasmoney"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 10
-        versionName = "0.8.1"
+        versionCode = 11
+        versionName = "0.8.2"
         // I telefoni veri e l'emulatore: il lettore di screenshot pesa circa 11 MB per ciascuna.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

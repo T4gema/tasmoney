@@ -1,7 +1,7 @@
 """Cambia il nome visibile dell'app su Android e iPhone.
 
 Uso: python3 tools/nome.py NuovoNome
-Non tocca l'identificativo (app.budgetmensile): finché resta quello, i telefoni aggiornano l'app e tengono i dati.
+Non tocca l'identificativo (io.github.t4gema.tasmoney): finché resta quello, i telefoni aggiornano l'app e tengono i dati.
 """
 import pathlib, re, sys
 
