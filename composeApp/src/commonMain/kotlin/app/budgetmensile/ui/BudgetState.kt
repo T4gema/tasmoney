@@ -150,7 +150,8 @@ sealed interface Sheet {
     data class NewAccount(val pillarId: Long? = null) : Sheet
     data class EditAccount(val account: AccountBalance) : Sheet
     data class NewIncome(val date: LocalDate? = null, val salary: Boolean = false, val from: Pending? = null) : Sheet
-    data object NewTransfer : Sheet
+    /** [from] è il conto di partenza, se si sa già. */
+    data class NewTransfer(val from: Long? = null) : Sheet
     /** Entrata o giroconto, secondo il movimento. */
     data class EditMovement(val movement: Movement) : Sheet
     data object NewPillar : Sheet
@@ -395,6 +396,9 @@ class BudgetState(
 
     fun incomeAccount(): Long? =
         movements.firstOrNull { !it.isTransfer && it.to_id != null }?.to_id ?: accounts.firstOrNull()?.id
+
+    /** Conto da proporre per un acquisto: l'ultimo usato, altrimenti il primo. */
+    fun tradeAccount(): Long? = trades.firstOrNull { it.account_id != null }?.account_id ?: accounts.firstOrNull()?.id
 
     fun lastTransfer(): Movement? = movements.firstOrNull { it.isTransfer }
 

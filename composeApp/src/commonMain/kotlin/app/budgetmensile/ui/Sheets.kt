@@ -68,6 +68,7 @@ import app.budgetmensile.QUANTITY_DIGITS
 import app.budgetmensile.addHolding
 import app.budgetmensile.addPillar
 import app.budgetmensile.addTrade
+import app.budgetmensile.buyHolding
 import app.budgetmensile.db.Bill
 import app.budgetmensile.db.Expense
 import app.budgetmensile.db.Movement
@@ -123,7 +124,7 @@ fun BudgetSheet(sheet: Sheet, state: BudgetState) = ModalBottomSheet(
             is Sheet.NewIncome -> IncomeForm(state, editing = null, sheet)
             Sheet.EditPlan -> PlanForm(state)
             Sheet.SortExpenses -> SortForm(state)
-            Sheet.NewTransfer -> TransferForm(state, editing = null)
+            is Sheet.NewTransfer -> TransferForm(state, editing = null, sheet.from)
             Sheet.NewPillar -> PillarForm(state, editing = null)
             is Sheet.EditPillar -> PillarForm(state, editing = sheet.pillar)
             is Sheet.NewHolding -> HoldingForm(state, editing = null, sheet.pillarId)
@@ -133,7 +134,7 @@ fun BudgetSheet(sheet: Sheet, state: BudgetState) = ModalBottomSheet(
                 ?.let { TradeForm(state, it, sheet.trade.amount_cents < 0, sheet.trade) }
             Sheet.Prices -> PricesForm(state)
             is Sheet.EditMovement ->
-                if (sheet.movement.isTransfer) TransferForm(state, sheet.movement) else IncomeForm(state, sheet.movement)
+                if (sheet.movement.isTransfer) TransferForm(state, sheet.movement, null) else IncomeForm(state, sheet.movement)
         }
     }
 }
@@ -473,20 +474,23 @@ private fun IncomeForm(state: BudgetState, editing: Movement?, new: Sheet.NewInc
 }
 
 @Composable
-private fun TransferForm(state: BudgetState, editing: Movement?) {
+private fun TransferForm(state: BudgetState, editing: Movement?, start: Long?) {
     val model = editing ?: state.lastTransfer()
     var amount by rememberSaveable { mutableStateOf(editing?.let { state.money.plain(it.amount_cents) }.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(editing?.note.orEmpty()) }
-    var from by rememberSaveable { mutableStateOf(model?.from_id ?: state.accounts.getOrNull(0)?.id) }
-    var to by rememberSaveable { mutableStateOf(model?.to_id ?: state.accounts.getOrNull(1)?.id) }
+    var from by rememberSaveable { mutableStateOf(start ?: model?.from_id ?: state.accounts.getOrNull(0)?.id) }
+    var to by rememberSaveable {
+        mutableStateOf(model?.to_id?.takeIf { it != from } ?: state.accounts.firstOrNull { it.id != from }?.id)
+    }
     var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(editing?.date ?: state.today) }
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }
 
     Title(if (editing == null) t.newTransfer else t.editTransfer)
     Hint(t.transferHint)
     AmountField(amount, t.amount) { amount = it; error = null }
-    AccountPicker(t.from, from, state) { from = it; error = null }
-    AccountPicker(t.to, to, state) { to = it; error = null }
+    // Scegliere lo stesso conto da entrambe le parti li scambia.
+    AccountPicker(t.from, from, state) { if (it != null && it == to) to = from; from = it; error = null }
+    AccountPicker(t.to, to, state) { if (it != null && it == from) from = to; to = it; error = null }
     TextField(note, t.note) { note = it }
     DateField(t.date, date, { true }) { date = it; error = null }
     ErrorLine(error)
@@ -546,6 +550,10 @@ private fun HoldingForm(state: BudgetState, editing: Position?, inPillar: Long?)
     var cost by rememberSaveable { mutableStateOf(initialCost) }
     var price by rememberSaveable { mutableStateOf(initialPrice) }
     var target by rememberSaveable { mutableStateOf(editing?.targetBp?.let { m.decimal(it, 2) }.orEmpty()) }
+    var bought by rememberSaveable { mutableStateOf(false) }
+    var paidTotal by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf(state.tradeAccount()) }
+    var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(state.today) }
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }
 
     Title(if (editing == null) t.newHolding else t.editHolding)
@@ -563,10 +571,18 @@ private fun HoldingForm(state: BudgetState, editing: Position?, inPillar: Long?)
             Toggle(t.valueOnly, valueOnly) { valueOnly = it }
             Hint(t.valueOnlyHint)
         }
+        if (state.accounts.isNotEmpty()) Column {
+            Toggle(t.boughtNow, bought) { bought = it; error = null }
+            Hint(t.boughtNowHint)
+        }
     }
-    if (!valueOnly) NumberField(quantity, if (bond) t.nominal else t.quantity) { quantity = it; error = null }
+    if (!valueOnly) NumberField(quantity, if (bond) t.nominal else if (bought) t.tradeUnits else t.quantity) { quantity = it; error = null }
     val automatic = isin != null && !valueOnly && state.canQuote
-    if (bond) {
+    if (bought) {
+        AmountField(paidTotal, t.paidTotal) { paidTotal = it; error = null }
+        AccountPicker(t.from, account, state) { account = it; error = null }
+        DateField(t.date, date, { true }) { date = it; error = null }
+    } else if (bond) {
         NumberField(cost, t.averageCost, "%") { cost = it; error = null }
         if (!automatic) NumberField(price, t.unitPrice, "%") { price = it; error = null }
     } else {
@@ -588,10 +604,13 @@ private fun HoldingForm(state: BudgetState, editing: Position?, inPillar: Long?)
         val share = m.parse(target, 2)
         val code = isin.takeIf { !valueOnly }
         val type = kind.takeIf { !valueOnly }
+        val total = m.parse(paidTotal)
         error = when {
             !valueOnly && units == null -> Problem.QuantityInvalid
-            now == null || paid == null && cost.isNotBlank() -> Problem.AmountInvalid
             share == null && target.isNotBlank() -> Problem.TargetInvalid
+            bought -> if (total == null) Problem.AmountInvalid
+            else state.save { buyHolding(pillar, name, units, total, share, date, account, state.today, code, type) }
+            now == null || paid == null && cost.isNotBlank() -> Problem.AmountInvalid
             else -> state.save {
                 if (editing == null) addHolding(pillar, name, units, paid, now, share, state.today, code, type)
                 else updateHolding(editing.id, pillar, name, units, paid, now, share, state.today, code, type)
@@ -649,7 +668,7 @@ private fun TradeForm(state: BudgetState, position: Position, sell: Boolean, edi
     var quantity by rememberSaveable { mutableStateOf(editing?.quantity?.let { m.decimal(it.absoluteValue, QUANTITY_DIGITS) }.orEmpty()) }
     var amount by rememberSaveable { mutableStateOf(editing?.let { m.plain(it.amount_cents.absoluteValue) }.orEmpty()) }
     var account by rememberSaveable {
-        mutableStateOf(if (editing != null) editing.account_id else state.trades.firstOrNull { it.account_id != null }?.account_id ?: state.accounts.firstOrNull()?.id)
+        mutableStateOf(if (editing != null) editing.account_id else state.tradeAccount())
     }
     var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(editing?.date ?: state.today) }
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }

@@ -186,4 +186,32 @@ class WorthTest {
         assertEquals("84,7%", euro.percent(8_472))
         assertEquals("−5,3%", euro.percent(-528))
     }
+
+    @Test fun aPurchaseMovesMoneyWithoutChangingTheTotal() {
+        val today = LocalDate(2026, 12, 22)
+        val repo = BudgetRepository(createDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { BudgetDatabase.Schema.create(it) }))
+        repo.addAccount("Broker", 100_000, LocalDate(2026, 12, 1))
+        repo.addPillar("Lungo")
+        val account = repo.accounts().single().id
+        val pillar = repo.pillars("").last().id
+        fun total() = repo.pillars("").sumOf { it.totalCents }
+        repo.buyHolding(pillar, "ETF", 300_000_000, 30_150, null, LocalDate(2026, 12, 10), account, today)
+        repo.buyHolding(pillar, "Fondo", null, 10_000, null, today, account, today)
+        assertEquals(100_000, total())
+        assertEquals(59_850, repo.accounts().single().balanceCents)
+        assertEquals(listOf(30_150L, 10_000L), repo.positions().map { it.investedCents })
+        // L'acquisto si corregge anche spostandolo indietro, ed eliminandolo i soldi tornano.
+        val trade = repo.trades().single { it.quantity != null }
+        repo.updateTrade(trade.id, trade.holding_id, 31_000, 300_000_000, LocalDate(2026, 12, 5), account)
+        assertEquals(59_000, repo.accounts().single().balanceCents)
+        assertEquals(31_000, repo.positions().first().investedCents)
+        val backup = repo.exportBackup()
+        repo.restore(parseBackup(backup.toJson()))
+        assertEquals(backup, repo.exportBackup())
+        repo.deleteTrade(repo.trades().single { it.quantity != null })
+        assertEquals(90_000, repo.accounts().single().balanceCents)
+        assertFailsWith<BudgetException> { repo.buyHolding(pillar, "X", 1, 100, null, today, null, today) }
+        assertFailsWith<BudgetException> { repo.buyHolding(pillar, "X", 0, 100, null, today, account, today) }
+        assertEquals(2, repo.positions().size)
+    }
 }

@@ -193,6 +193,25 @@ fun BudgetRepository.addHolding(
     q.insertHolding(pillarId!!, name.trim(), quantity, cost, price, targetBp, today, clock.now(), today, isin, kind?.code)
 }
 
+/** Prima di qualunque operazione: uno strumento appena comprato parte da zero, e conta tutto ciò che segue. */
+private val EVER = LocalDate(2000, 1, 1)
+
+/** Uno strumento nuovo pagato da un conto: nasce vuoto, con un acquisto che si può correggere come gli altri. */
+fun BudgetRepository.buyHolding(
+    pillarId: Long?, name: String, quantity: Long?, paidCents: Long, targetBp: Long?, date: LocalDate, accountId: Long?,
+    today: LocalDate, isin: String? = null, kind: InstrumentKind? = null,
+) = q.transaction {
+    checkHolding(pillarId, name, targetBp)
+    checkIsin(isin, kind)
+    check(quantity == null || quantity > 0, Problem.QuantityInvalid)
+    check(paidCents > 0, Problem.AmountNotPositive)
+    check(accountId != null, Problem.AccountMissing)
+    // Finché non ne arriva uno nuovo, il prezzo è quello pagato.
+    val price = if (quantity == null) 0 else (paidCents * PRICE_SCALE * QUANTITY_SCALE / quantity).roundToLong()
+    q.insertHolding(pillarId!!, name.trim(), quantity?.let { 0 }, 0, price, targetBp, EVER, clock.now(), today, isin, kind?.code)
+    addTrade(q.holdings().executeAsList().maxOf { it.id }, paidCents, quantity, date, accountId)
+}
+
 /** Quote o costo diversi da quelli calcolati diventano il nuovo punto di partenza. */
 fun BudgetRepository.updateHolding(
     id: Long, pillarId: Long?, name: String, quantity: Long?, cost: Long?, price: Long, targetBp: Long?, today: LocalDate,

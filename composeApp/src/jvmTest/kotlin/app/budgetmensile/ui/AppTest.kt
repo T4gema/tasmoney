@@ -278,6 +278,44 @@ class AppTest {
         }
     }
 
+    @Test fun transferStartsFromAnyAccount() {
+        fill()
+        listOf("Uno" to 100_000L, "Due" to 50_000L, "Tre" to 0L).forEach { (name, cents) -> repo.addAccount(name, cents, today) }
+        state.refresh()
+        val spent = state.open!!.summary.spentCents
+        state.screen = Screen.Account(state.accounts[1].id)
+        screen {
+            onNodeWithText("Giroconto su un altro conto").performClick()
+            onAllNodesWithText("Tre")[1].performClick()
+            onNode(hasSetTextAction() and hasText("Importo")).performTextInput("200")
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertNull(state.sheet)
+        }
+        assertEquals(listOf(100_000L, 30_000L, 20_000L), state.accounts.map { it.balanceCents })
+        assertEquals(spent, state.open!!.summary.spentCents)
+    }
+
+    @Test fun aNewInvestmentCanBePaidFromAnAccount() {
+        fill()
+        listOf("Corrente", "Broker").forEach { repo.addAccount(it, 100_000, today) }
+        repo.addPillar("Lungo")
+        state.refresh()
+        val spent = state.open!!.summary.spentCents
+        screen {
+            state.sheet = Sheet.NewHolding(state.pillars.last().id)
+            onNode(hasSetTextAction() and hasText("Nome")).performTextInput("ETF mondo")
+            onNodeWithText("L'ho pagato da un conto").performScrollTo().performClick()
+            onNode(hasSetTextAction() and hasText("Quote")).performScrollTo().performTextInput("4")
+            onNode(hasSetTextAction() and hasText("Totale pagato, commissioni comprese")).performScrollTo().performTextInput("402")
+            onNodeWithText("Broker").performScrollTo().performClick()
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertNull(state.sheet)
+        }
+        assertEquals(listOf(100_000L, 59_800L), state.accounts.map { it.balanceCents })
+        assertEquals(40_200L to 40_200L, state.positions.single().run { valueCents to investedCents })
+        assertEquals(spent, state.open!!.summary.spentCents)
+    }
+
     @Test fun worthFollowsHoldingsTradesAndPrices() {
         repo.addAccount("Corrente", 100_000, today)
         state.refresh()
@@ -762,7 +800,7 @@ class AppTest {
         screen { state.screen = Screen.History; shot("19-mesi") }
         state.screen = Screen.Home
         screen { state.sheet = Sheet.NewExpense(); shotSheet("20-spesa-conto", "Nuova spesa") }
-        screen { state.sheet = Sheet.NewTransfer; shotSheet("21-giroconto", "Nuovo giroconto") }
+        screen { state.sheet = Sheet.NewTransfer(); shotSheet("21-giroconto", "Nuovo giroconto") }
         screen { state.sheet = Sheet.EditAccount(state.accounts.last()); shotSheet("22-modifica-conto", "Modifica conto") }
         state.sheet = null
         screen { state.screen = Screen.Worth; shot("23-patrimonio-vuoto") }
@@ -791,6 +829,12 @@ class AppTest {
         state.sheet = null
         state.screen = Screen.Worth
         screen { state.sheet = Sheet.NewHolding(long); shotSheet("28-nuovo-strumento", "Nuovo strumento") }
+        screen {
+            state.sheet = Sheet.NewHolding(long)
+            onNodeWithText("L'ho pagato da un conto").performScrollTo().performClick()
+            onNodeWithText("Salva").performScrollTo()
+            shotSheet("54-acquisto", "Nuovo strumento")
+        }
         screen { state.sheet = Sheet.Prices; shotSheet("29-prezzi", "Per gli strumenti che non si aggiornano da soli. Basta una volta al mese.") }
         screen { state.sheet = Sheet.NewTrade(state.positions.first(), sell = false); shotSheet("30-compra", "Compra: ETF mondo") }
         state.sheet = null

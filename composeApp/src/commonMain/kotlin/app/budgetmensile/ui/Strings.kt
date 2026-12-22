@@ -325,6 +325,7 @@ class Strings(private val language: Language) {
     val editIncome = s("Edit income", "Modifica entrata")
     val incomeHint = s("Salary, for example", "Per esempio lo stipendio")
     val transfer = s("Transfer", "Giroconto")
+    val transferFromHere = s("Transfer to another account", "Giroconto su un altro conto")
     val newTransfer = s("New transfer", "Nuovo giroconto")
     val editTransfer = s("Edit transfer", "Modifica giroconto")
     val transferHint = s(
@@ -378,6 +379,11 @@ class Strings(private val language: Language) {
     val holdingNowHint = s(
         "Enter what you own now. Use Buy and Sell for what comes next: accounts will follow.",
         "Indica quello che possiedi adesso. Per ciò che viene dopo usa Compra e Vendi: i conti si aggiornano da soli.",
+    )
+    val boughtNow = s("I paid for it from an account", "L'ho pagato da un conto")
+    val boughtNowHint = s(
+        "The total paid leaves that account. It never counts as an expense.",
+        "Il totale pagato viene tolto da quel conto. Non conta mai come spesa.",
     )
     val noHistoryHint = s(
         "Deleting it also removes its trades. Account balances don't change.",

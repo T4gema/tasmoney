@@ -85,7 +85,7 @@ private fun TotalCard(state: BudgetState) = Column(Modifier.fillMaxWidth().panel
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { state.sheet = Sheet.NewIncome() }, Modifier.weight(1f)) { Text(t.income) }
         if (state.accounts.size > 1) {
-            OutlinedButton(onClick = { state.sheet = Sheet.NewTransfer }, Modifier.weight(1f)) { Text(t.transfer) }
+            OutlinedButton(onClick = { state.sheet = Sheet.NewTransfer() }, Modifier.weight(1f)) { Text(t.transfer) }
         }
     }
 }
@@ -123,6 +123,12 @@ fun AccountScreen(account: AccountBalance, state: BudgetState) {
                         color = if (i.earnedCents > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+                if (state.accounts.size > 1) {
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(onClick = { state.sheet = Sheet.NewTransfer(account.id) }, Modifier.fillMaxWidth()) {
+                        Text(t.transferFromHere)
+                    }
                 }
             }
         }
