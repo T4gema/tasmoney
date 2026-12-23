@@ -27,8 +27,6 @@ You may use the name to say truthfully that your work is based on this one, as i
 
 ## 4. Additional permissions (section 7)
 
-- **ML Kit:** you may combine this program with Google ML Kit text recognition, and convey the resulting work,
-  even though ML Kit is not covered by the GPL.
 - **App stores:** you may convey this program through an app store whose terms add restrictions that the GPL does not allow,
   as long as the complete corresponding source is also available to everyone under these terms, without those restrictions.
 - **Mascot:** you may combine this program with the mascot artwork described below, under the conditions stated there.
@@ -42,7 +40,7 @@ appear, screenshots included. They are in:
 - `tools/mascot.py` (the drawing data)
 - `androidApp/src/main/res/drawable/ic_mascot.xml` and `ic_mascot_mono.xml`
 - `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/icon.png`
-- `docs/images`
+- `docs/images`, and the pictures in `fastlane` and `fdroid`
 
 You may copy and share them, unchanged, as part of unmodified copies of Tasmoney, and use them to build and try the program yourself.
 If you distribute a modified version, replace them with your own artwork.

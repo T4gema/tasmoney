@@ -13,6 +13,33 @@ data class TextBox(val text: String, val left: Int, val top: Int, val right: Int
     val height get() = bottom - top
 }
 
+private val THOUSANDS = Regex("[-−–+]?\\d{1,3}")
+private val HUNDREDS = Regex("\\d{3}[.,]\\d{2}")
+
+/**
+ * Unisce le parole vicine della stessa riga, da un lettore che le dà una per una.
+ * Quelle lontane restano separate: a sinistra c'è il nome, a destra l'importo. "1" e "129,99" vicini tornano "1 129,99".
+ */
+fun joinWords(words: List<TextBox>): List<TextBox> {
+    val lines = mutableListOf<MutableList<TextBox>>()
+    for (word in words.sortedBy { it.left }) {
+        val line = lines.lastOrNull { line ->
+            // Si guarda solo l'ultima parola: l'icona tonda di un movimento è alta due righe e le unirebbe.
+            val last = line.last()
+            val low = minOf(last.height, word.height)
+            val high = maxOf(last.height, word.height)
+            // Il punto delle migliaia può sparire e lasciare un vuoto più largo: "-1" e "129,99" sono "-1.129,99".
+            val gap = if (THOUSANDS.matches(last.text) && HUNDREDS.matches(word.text)) low else maxOf(low * 6 / 10, high / 4)
+            // Un meno o una virgola sono bassi, ma stanno a metà della riga.
+            kotlin.math.abs(last.middle - word.middle) <= maxOf(low / 2, high / 4) && word.left - last.right in -low..gap
+        }
+        if (line == null) lines += mutableListOf(word) else line += word
+    }
+    return lines.map { line ->
+        TextBox(line.joinToString(" ") { it.text }, line.first().left, line.minOf { it.top }, line.maxOf { it.right }, line.maxOf { it.bottom })
+    }.sortedBy { it.top }
+}
+
 private const val NUMBER = "\\d{1,3}(?:[.,'’\\s]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?"
 private const val SIGN = "[-−–+]?"
 

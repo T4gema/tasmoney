@@ -1,0 +1,18 @@
+{
+  "repo": {
+    "timestamp": 1798051575000
+  },
+  "packages": {
+    "io.github.t4gema.tasmoney": {
+      "metadata": {
+        "added": 1798051575000,
+        "lastUpdated": 1798051575000
+      },
+      "versions": {
+        "5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156": {
+          "added": 1798051575000
+        }
+      }
+    }
+  }
+}

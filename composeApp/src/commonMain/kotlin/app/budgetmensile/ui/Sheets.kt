@@ -1,7 +1,6 @@
 package app.budgetmensile.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -37,9 +36,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -97,7 +98,15 @@ private val optionalDateSaver = Saver<LocalDate?, String>({ it?.toString().orEmp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BudgetSheet(sheet: Sheet, state: BudgetState) = ModalBottomSheet(
+fun BudgetSheet(sheet: Sheet, state: BudgetState) {
+    // Il foglio è una finestra a sé: così ciò che si stava scrivendo si ritrova dopo lo sblocco.
+    val saved = LocalSaveableStateRegistry.current
+    SheetWindow(state) { CompositionLocalProvider(LocalSaveableStateRegistry provides saved) { SheetContent(sheet, state) } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetWindow(state: BudgetState, content: @Composable () -> Unit) = ModalBottomSheet(
     onDismissRequest = { state.sheet = null },
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     dragHandle = {
@@ -106,7 +115,10 @@ fun BudgetSheet(sheet: Sheet, state: BudgetState) = ModalBottomSheet(
             BottomSheetDefaults.DragHandle()
         }
     },
-) {
+) { content() }
+
+@Composable
+private fun SheetContent(sheet: Sheet, state: BudgetState) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -304,17 +316,7 @@ private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: St
         if (!needChosen) need = state.needFor(note, name)
     }
     TextField(category, t.category) { pickCategory(it) }
-    if (state.categories.isNotEmpty()) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.categories.forEach { c ->
-                FilterChip(
-                    selected = c == category,
-                    onClick = { pickCategory(if (c == category) "" else c) },
-                    label = { Text(c) },
-                )
-            }
-        }
-    }
+    CategoryChips(category, state) { pickCategory(it) }
     NeedPicker(need) { need = it; needChosen = true }
     AccountPicker(t.account, account, state) { account = it }
     DateField(t.date, date, { true }) { date = it; error = null }
@@ -331,6 +333,20 @@ private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: St
     if (editing != null) DeleteButton { error = state.save { deleteExpense(editing.id) } }
 }
 
+/** Scelta rapida: quelle usate di più, poi quelle pronte. Una nuova si scrive nel campo e la volta dopo è qui. */
+@Composable
+private fun CategoryChips(selected: String, state: BudgetState, onPick: (String) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val shown = if (all) state.categories else state.categories.filterIndexed { i, c -> i < CATEGORIES_SHOWN || c == selected }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        shown.forEach { c -> FilterChip(c == selected, onClick = { onPick(if (c == selected) "" else c) }, label = { Text(c) }) }
+        val hidden = state.categories.size - shown.size
+        if (all || hidden > 0) TextButton(onClick = { all = !all }) { Text(if (all) t.fewerCategories else t.moreCategories(hidden)) }
+    }
+}
+
+private const val CATEGORIES_SHOWN = 6
+
 @Composable
 private fun BillForm(state: BudgetState, editing: Bill?) {
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
@@ -344,6 +360,7 @@ private fun BillForm(state: BudgetState, editing: Bill?) {
     TextField(name, t.billName) { name = it; error = null }
     AmountField(amount, t.amount) { amount = it; error = null }
     TextField(category, t.category) { category = it }
+    CategoryChips(category, state) { category = it }
     NeedPicker(need) { need = it }
     AccountPicker(t.account, account, state) { account = it }
     ErrorLine(error)

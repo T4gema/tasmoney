@@ -24,7 +24,25 @@ A personal budget, expense and net worth tracker for Android and iPhone. No acco
 
 All versions and changes: [Releases](https://github.com/T4gema/tasmoney/releases). The app is free, but it is not on Google Play or the App Store yet, so it installs by hand. Save a backup in the app now and then.
 
-### Install on Android
+### Install on Android with F-Droid
+
+[F-Droid](https://f-droid.org) is a free app store for open source apps. Tasmoney has its own archive there, so you can install and update it from the phone.
+
+1. Install F-Droid from [f-droid.org](https://f-droid.org).
+2. On the phone, open **[this link](https://fdroid.link/#https://t4gema.github.io/tasmoney/fdroid/repo?fingerprint=14817557328D63EC6F9B0743629599A74C64E1F3889D5EDB4121C34265D320FE)**, or scan the code below, and add the archive in F-Droid.
+3. Search for *Tasmoney* in F-Droid and install it. F-Droid tells you when there is a new version.
+
+<img src="docs/images/fdroid-qr.png" width="180" alt="Code to add the Tasmoney archive to F-Droid">
+
+To add it by hand, the address is `https://t4gema.github.io/tasmoney/fdroid/repo` and its fingerprint is:
+
+`14817557328D63EC6F9B0743629599A74C64E1F3889D5EDB4121C34265D320FE`
+
+F-Droid shows the label *Non-Free Assets* because the mascot drawings cannot be modified. All the code is free.
+
+Already have Tasmoney? Save a backup first. The app is the same and has the same signature, so F-Droid updates it and keeps your data.
+
+### Install the APK on Android
 
 1. Open the APK link above on your phone, then open the downloaded file.
 2. If Android asks, allow installing apps from your browser or file manager.
@@ -32,8 +50,8 @@ All versions and changes: [Releases](https://github.com/T4gema/tasmoney/releases
 
 **"App blocked to protect your device"?** Google Play Protect blocks apps from outside the Play Store that ask for sensitive permissions. Tasmoney asks to read notifications, to find your payments. You can:
 
+- **Use F-Droid**, as above. Play Protect treats app stores differently from files downloaded with a browser, but this can change from phone to phone.
 - **Install it from a computer with a USB cable.** Turn on *Developer options > USB debugging* on the phone, then run `adb install Tasmoney-android.apk` ([adb](https://developer.android.com/tools/releases/platform-tools) is free from Google). This is how the app was tested on a Samsung phone without being blocked, but Google could change this.
-- Or wait for the Google Play version.
 
 Do not turn Play Protect off to install it.
 
@@ -63,6 +81,7 @@ On iPhone, Tasmoney reads payments from screenshots only: iOS does not let apps 
 - **Net worth:** ETFs, stocks, bonds and more, grouped as you like, with gains, target weights and charts.
 - **Market prices:** instruments listed in Milan update by themselves, at least 15 minutes delayed.
 - **Payments:** read from bank notifications (Android) or screenshots, on the device, always confirmed by you.
+- **App lock:** fingerprint, face or phone code, if you want it.
 - **Your files:** CSV export, JSON backup, import from an .xlsx spreadsheet.
 - A Tasmanian devil who comments on your spending.
 
@@ -96,7 +115,7 @@ Kotlin Multiplatform with Compose Multiplatform and SQLDelight.
 
 Prices: © Euronext N.V., delayed. Instrument names: ESMA, FIRDS register. This is not financial advice.
 
-Built with Kotlin, Compose Multiplatform, AndroidX and SQLDelight (Apache License 2.0). On Android, screenshots are read by Google ML Kit, which is not open source and runs on the phone.
+Built with Kotlin, Compose Multiplatform, AndroidX and SQLDelight (Apache License 2.0). On Android, screenshots are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract), through [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android), with the `tessdata_fast` models (all Apache License 2.0). The Android app contains no proprietary libraries.
 
 ## In italiano
 

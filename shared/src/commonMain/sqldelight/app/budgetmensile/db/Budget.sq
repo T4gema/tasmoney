@@ -281,7 +281,7 @@ countPayments:
 SELECT COUNT(*) FROM expense WHERE period_id = :periodId AND bill_id = :billId;
 
 frequentCategories:
-SELECT category FROM expense WHERE category IS NOT NULL GROUP BY category ORDER BY COUNT(*) DESC, MAX(id) DESC LIMIT 6;
+SELECT category FROM expense WHERE category IS NOT NULL GROUP BY category ORDER BY COUNT(*) DESC, MAX(id) DESC LIMIT 12;
 
 categoryForNote:
 SELECT category FROM expense WHERE lower(note) = lower(:note) AND category IS NOT NULL ORDER BY id DESC LIMIT 1;

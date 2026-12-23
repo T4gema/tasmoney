@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,9 +23,14 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -42,6 +48,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,21 +59,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
+import app.budgetmensile.Mood
 
 /** Azioni che aprono una finestra di sistema, diversa su ogni piattaforma. */
 class FileActions(
@@ -78,13 +93,31 @@ class FileActions(
     val openNotificationAccess: () -> Unit = {},
     val pickScreenshot: () -> Unit = {},
     val openSheet: () -> Unit = {},
+    /** Impronta, volto o codice del telefono, con il motivo da mostrare. Chiama solo se riesce. */
+    val authenticate: (reason: String, onSuccess: () -> Unit) -> Unit = { _, _ -> },
 )
 
 @Composable
 fun App(state: BudgetState, files: FileActions) =
     CompositionLocalProvider(LocalStrings provides state.strings, LocalMoney provides state.money) {
-        Content(state, files)
+        // Bloccata, la schermata non esiste proprio: nulla da intravedere né da leggere con altre app.
+        val saved = rememberSaveableStateHolder()
+        if (state.locked) LockScreen(state, files) else saved.SaveableStateProvider("app") { Content(state, files) }
     }
+
+@Composable
+private fun LockScreen(state: BudgetState, files: FileActions) = Surface(Modifier.fillMaxSize()) {
+    val reason = t.unlock
+    fun ask() = files.authenticate(reason, state::unlock)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state.returns) { lifecycle.withResumed { ask() } }
+    Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (state.mascot) Mascot(Mood.Asleep, Modifier.size(180.dp))
+        else Icon(Icons.Default.Lock, null, Modifier.size(64.dp))
+        Text(t.appLocked, Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.titleLarge)
+        Button(onClick = ::ask) { Text(t.unlock) }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +137,7 @@ private fun Content(state: BudgetState, files: FileActions) {
     val position = (screen as? Screen.Holding)?.let { s -> state.positions.find { it.id == s.id } }
     if (screen is Screen.Holding && position == null) LaunchedEffect(screen) { state.screen = Screen.Worth }
     val tab = screen == Screen.Worth || screen == Screen.Home || screen == Screen.Accounts || screen == Screen.History
+    var addButton by remember { mutableStateOf(Rect.Zero) }
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -118,6 +152,7 @@ private fun Content(state: BudgetState, files: FileActions) {
                             is Screen.Account -> account?.name.orEmpty()
                             Screen.Worth -> t.worth
                             is Screen.Holding -> position?.name.orEmpty()
+                            Screen.Charts -> t.charts
                             Screen.History -> t.history
                             Screen.Bills -> t.bills
                             Screen.Expenses -> t.expenses
@@ -128,16 +163,10 @@ private fun Content(state: BudgetState, files: FileActions) {
                     )
                 },
                 navigationIcon = {
-                    if (!tab) {
-                        IconButton(onClick = state::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t.back) }
-                    }
+                    if (tab) InboxButton(state)
+                    else IconButton(onClick = state::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t.back) }
                 },
                 actions = {
-                    if (screen == Screen.Home) {
-                        IconButton(onClick = { state.screen = Screen.Settings }) {
-                            Icon(Icons.Default.Settings, t.settings)
-                        }
-                    }
                     if (position != null) {
                         IconButton(onClick = { state.sheet = Sheet.EditHolding(position) }) {
                             Icon(Icons.Default.Edit, t.editHolding)
@@ -148,6 +177,9 @@ private fun Content(state: BudgetState, files: FileActions) {
                             Icon(Icons.Default.Edit, t.editAccount)
                         }
                     }
+                    if (screen != Screen.Settings) {
+                        IconButton(onClick = { state.visit(Screen.Settings) }) { Icon(Icons.Default.Settings, t.settings) }
+                    }
                 },
             )
         },
@@ -157,7 +189,8 @@ private fun Content(state: BudgetState, files: FileActions) {
             if (bills || (screen == Screen.Home || screen == Screen.Expenses) && state.open != null) {
                 ExtendedFloatingActionButton(
                     elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                    onClick = { state.sheet = if (bills) Sheet.NewBill else Sheet.NewExpense() },
+                    onClick = { if (bills) state.sheet = Sheet.NewBill else state.adding = true },
+                    modifier = Modifier.onGloballyPositioned { addButton = it.boundsInRoot() }.alpha(if (state.adding) 0f else 1f),
                     icon = { Icon(Icons.Default.Add, if (bills) t.newBill else t.addExpense) },
                     text = { Text(if (bills) t.newBill else t.expense) },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -175,6 +208,7 @@ private fun Content(state: BudgetState, files: FileActions) {
                     is Screen.Account -> account?.let { AccountScreen(it, state) }
                     Screen.Worth -> WorthScreen(state, files)
                     is Screen.Holding -> position?.let { HoldingScreen(it, state) }
+                    Screen.Charts -> ChartsScreen(state)
                     Screen.History -> HistoryScreen(state)
                     is Screen.Detail -> detail?.let { DetailScreen(it, state) }
                     Screen.Bills -> BillsScreen(state)
@@ -185,6 +219,7 @@ private fun Content(state: BudgetState, files: FileActions) {
             }
         }
     }
+    if (state.adding) AddMenu(state, files, addButton)
     state.sheet?.let { BudgetSheet(it, state) }
     state.pendingRestore?.let { backup ->
         Confirm(
@@ -220,6 +255,17 @@ internal fun Confirm(title: String, text: String, action: String, onDismiss: () 
     dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel) } },
 )
 
+/** La busta dei pagamenti da confermare, con quanti sono. */
+@Composable
+private fun InboxButton(state: BudgetState) {
+    val count = state.pending.size
+    IconButton(onClick = { state.visit(Screen.Inbox) }) {
+        BadgedBox(badge = { if (count > 0) Badge(Modifier.clearAndSetSemantics { }) { Text(if (count > 99) "99+" else "$count") } }) {
+            Icon(Icons.Default.Email, if (count > 0) t.inboxCount(count) else t.inbox)
+        }
+    }
+}
+
 @Composable
 private fun Tabs(state: BudgetState) = Column {
     HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -244,7 +290,7 @@ private fun Tabs(state: BudgetState) = Column {
     }
 }
 
-private fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+internal fun icon(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
 
 private val ChartIcon = icon("Chart", "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z")
@@ -290,7 +336,17 @@ private fun SettingsScreen(state: BudgetState, files: FileActions) {
             modifier = Modifier.toggleable(state.quotesOnlyOnWifi, role = Role.Switch, onValueChange = state::enableOnlyWifi),
         ) { Text(t.onlyWifi) }
         HorizontalDivider()
-        PaymentSettings(state, files)
+        val reason = t.appLock
+        ListItem(
+            supportingContent = { Text(if (state.canLock) t.appLockHint else t.appLockMissing) },
+            trailingContent = { Switch(checked = state.appLock, onCheckedChange = null, enabled = state.canLock) },
+            // Anche per toglierlo: un telefono lasciato aperto non deve bastare.
+            modifier = Modifier.toggleable(state.appLock, enabled = state.canLock, role = Role.Switch) { on ->
+                files.authenticate(reason) { state.enableLock(on) }
+            },
+        ) { Text(t.appLock) }
+        if (state.canReadNotifications || state.sources.isNotEmpty()) HorizontalDivider()
+        PaymentSettings(state)
         HorizontalDivider()
         Action(t.exportCsv, t.exportCsvHint, files.exportCsv)
         Action(t.importSheet, t.importSheetHint, files.openSheet)
@@ -326,7 +382,7 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
     }
 
 @Composable
-private fun PaymentSettings(state: BudgetState, files: FileActions) {
+private fun PaymentSettings(state: BudgetState) {
     if (state.canReadNotifications) ListItem(
         supportingContent = { Text(t.readNotificationsHint) },
         trailingContent = { Switch(checked = state.readsNotifications, onCheckedChange = null) },
@@ -334,8 +390,6 @@ private fun PaymentSettings(state: BudgetState, files: FileActions) {
             state.readsNotifications, role = Role.Switch, onValueChange = state::enableNotifications,
         ),
     ) { Text(t.readNotifications) }
-    Action(t.importScreenshot, t.importScreenshotHint, files.pickScreenshot)
-    Action(t.inbox, t.inboxHint) { state.screen = Screen.Inbox }
     if (state.sources.isNotEmpty()) {
         Text(t.knownApps, Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)
         state.sources.forEach { source ->

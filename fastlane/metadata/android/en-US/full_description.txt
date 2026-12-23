@@ -1,0 +1,14 @@
+Tasmoney tells you how much you can spend until payday, and how your net worth is doing. No account, no ads, no tracking: your data stays on your phone.
+
+* Budget until payday: how much is left and how much per day, with fixed bills set aside
+* "Can I afford it?": type a price and see how your daily budget changes
+* Accounts, income, transfers and savings accounts with daily interest
+* Net worth with ETFs, stocks and bonds, gains and charts
+* Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them
+* App lock with fingerprint, face or phone code
+* CSV export, JSON backup, import from an .xlsx spreadsheet
+* A Tasmanian devil who comments on your spending
+
+The internet is used only to download market prices of instruments listed in Milan, and you can turn this off. The app downloads the same public file for everyone, so the request does not reveal what you own.
+
+In English and Italian. This is not financial advice.

@@ -214,4 +214,14 @@ class WorthTest {
         assertFailsWith<BudgetException> { repo.buyHolding(pillar, "X", 0, 100, null, today, account, today) }
         assertEquals(2, repo.positions().size)
     }
+
+    @Test fun changesAreSplitBetweenSavingAndTheRest() {
+        fun worth(year: Int, month: Int, cents: Long) = MonthWorth(year, month, listOf(MonthWorth.Part(0, "", cents)))
+        val flows = listOf(MonthFlow(2027, 1, 200_000, 150_000), MonthFlow(2026, 12, 200_000, 230_000), MonthFlow(2026, 11, 100_000, 90_000), MonthFlow(2026, 10, 1, 0))
+        // Novembre manca: il suo risparmio finisce in dicembre.
+        val changes = worthChanges(listOf(worth(2027, 1, 1_070_000), worth(2026, 12, 1_000_000), worth(2026, 10, 1_015_000)), flows)
+        assertEquals(listOf(WorthChange(2027, 1, 70_000, 50_000), WorthChange(2026, 12, -15_000, -20_000)), changes)
+        assertEquals(listOf(20_000L, 5_000L), changes.map { it.otherCents })
+        assertEquals(emptyList(), worthChanges(listOf(worth(2026, 12, 1)), flows))
+    }
 }

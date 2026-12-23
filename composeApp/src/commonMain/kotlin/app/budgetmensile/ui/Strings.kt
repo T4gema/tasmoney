@@ -181,6 +181,26 @@ class Strings(private val language: Language) {
         else -> s("All", "Tutto")
     }
     fun changeIn(change: String) = s("$change in this period", "$change nel periodo")
+    val charts = s("Charts", "Grafici")
+    val moreCharts = s("More charts", "Altri grafici")
+    val changeByMonth = s("Change month by month", "Variazione mese per mese")
+    val changeNeedsMonths = s(
+        "It starts next month: the app compares each month with the one before.",
+        "Parte dal mese prossimo: l'app confronta ogni mese con quello prima.",
+    )
+    val fromSaving = s("From saving", "Dal risparmio")
+    val fromTheRest = s("Investments and other", "Investimenti e altro")
+    val fromTheRestHint = s(
+        "Other means prices, interest and balances corrected by hand.",
+        "Altro sono prezzi, interessi e saldi corretti a mano.",
+    )
+    fun averageChange(amount: String) = s("Average: $amount a month", "Media: $amount al mese")
+    val savingPower = s("Savings rate", "Capacità di risparmio")
+    val savingPowerHint = s("The part of your income you kept", "Quanta parte delle entrate hai tenuto")
+    fun savedOf(saved: String, income: String) = s("$saved of $income", "$saved su $income")
+    fun averageRate(percent: String) = s("Average of finished months: $percent", "Media dei mesi conclusi: $percent")
+    val monthRunning = s("in progress", "in corso")
+    val incomeAndSpending = s("Income and spending", "Entrate e spese")
     val savingByMonth = s("Monthly savings", "Risparmio mensile")
     fun averageSaving(amount: String) = s("Average: $amount a month", "In media $amount al mese")
     val savingNeedsIncome = s("Record your income to see how much you save each month.", "Registra le entrate per vedere quanto risparmi ogni mese.")
@@ -218,7 +238,22 @@ class Strings(private val language: Language) {
     val resume = s("Put back", "Riprendi")
     val isExpense = s("It's an expense", "È una spesa")
     val isIncome = s("It's income", "È un'entrata")
-    val inboxHint = s("Confirm, correct, or put back what you discarded", "Conferma, correggi o riprendi ciò che hai scartato")
+    val inboxAbout = s(
+        "Payments read from your notifications and screenshots. Nothing is logged until you confirm it.",
+        "Pagamenti letti dalle notifiche e dagli screenshot. Nulla si registra finché non confermi.",
+    )
+    val inboxAboutScreenshots = s(
+        "Payments read from your screenshots. Nothing is logged until you confirm it.",
+        "Pagamenti letti dagli screenshot. Nulla si registra finché non confermi.",
+    )
+    val appLock = s("Lock the app", "Blocca l'app")
+    val appLockHint = s(
+        "Asks for your fingerprint, face or phone code on opening and after a minute away",
+        "Chiede impronta, volto o codice del telefono all'apertura e dopo un minuto di assenza",
+    )
+    val appLockMissing = s("First set a screen lock in your phone's settings", "Prima imposta un blocco schermo nelle impostazioni del telefono")
+    val appLocked = s("Tasmoney is locked", "Tasmoney è bloccata")
+    val unlock = s("Unlock", "Sblocca")
     val maybeDuplicate = s("You may have logged this already", "Forse l'hai già registrata")
     val unknownShop = s("Payment", "Pagamento")
     val paymentFound = s("Payment detected", "Pagamento rilevato")
@@ -226,10 +261,8 @@ class Strings(private val language: Language) {
     val screenshot = "Screenshot"
     val screenshotAccount = s("Account in the screenshot", "Conto dello screenshot")
     val importScreenshot = s("Import from a screenshot", "Importa da uno screenshot")
-    val importScreenshotHint = s(
-        "Your bank's transaction list. It's read on this phone.",
-        "L'elenco dei movimenti della banca. Viene letto su questo telefono.",
-    )
+    val readingScreenshot = s("Reading the screenshot…", "Leggo lo screenshot…")
+    val closeMenu = s("Close menu", "Chiudi menu")
     val nothingFound = s("I couldn't find any amount in this image", "Non ho trovato importi in questa immagine")
     fun imported(r: ImportResult) = listOfNotNull(
         s("New: ${r.added}", "Nuove: ${r.added}"),
@@ -277,6 +310,14 @@ class Strings(private val language: Language) {
         Kind.Fun -> s("Free time", "Tempo libero")
         Kind.Shopping -> "Shopping"
     }
+
+    /** Proposte da subito, anche senza averle mai usate. */
+    val readyCategories = Kind.entries.map(::kind) + listOf(
+        s("Travel", "Viaggi"), s("Gifts", "Regali"), s("Personal care", "Cura personale"),
+        s("Education", "Istruzione"), s("Pets", "Animali"), s("Taxes", "Tasse"),
+    )
+    fun moreCategories(count: Int) = s("More ($count)", "Altre ($count)")
+    val fewerCategories = s("Show fewer", "Mostra meno")
 
     val expense = s("Expense", "Spesa")
     val addExpense = s("Add expense", "Aggiungi spesa")

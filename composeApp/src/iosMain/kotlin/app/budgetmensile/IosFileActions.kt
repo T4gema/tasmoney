@@ -24,6 +24,8 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
+import platform.LocalAuthentication.LAContext
+import platform.LocalAuthentication.LAPolicyDeviceOwnerAuthentication
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerFilter
 import platform.PhotosUI.PHPickerResult
@@ -77,6 +79,12 @@ class IosFileActions(
             }
         },
         pickScreenshot = ::pickScreenshot,
+        authenticate = { reason, onSuccess ->
+            // Face ID, Touch ID o il codice: l'app sa solo se è andata bene.
+            LAContext().evaluatePolicy(LAPolicyDeviceOwnerAuthentication, reason) { done, _ ->
+                if (done) scope.launch(Dispatchers.Main) { onSuccess() }
+            }
+        },
     )
 
     private fun present(picker: UIViewController) = screen().presentViewController(picker, animated = true, completion = null)

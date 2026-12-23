@@ -1,5 +1,6 @@
 package app.budgetmensile
 
+import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -40,6 +41,8 @@ class AndroidPlatform(private val context: Context) : Platform {
             .map { CurrencyOption(it, Currency.getInstance(it).getDisplayName(locale)) }
 
     override val canAddWidget get() = AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+
+    override val canLock get() = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     override val readsNotifications
         get() = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()

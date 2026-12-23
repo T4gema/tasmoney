@@ -20,6 +20,8 @@ data class Entry(
     val plus: Boolean,
     /** Soldi arrivati da fuori, in verde: entrate e rimborsi, non i giroconti. */
     val gain: Boolean,
+    /** Soldi spesi, in rosso. Giroconti e acquisti di strumenti restano neutri: il patrimonio non cala. */
+    val loss: Boolean,
     val sheet: Sheet,
 )
 
@@ -30,6 +32,7 @@ fun BudgetState.entry(e: Expense) = Entry(
     cents = e.amount_cents.absoluteValue,
     plus = e.amount_cents < 0,
     gain = e.amount_cents < 0,
+    loss = e.amount_cents > 0,
     sheet = Sheet.EditExpense(e),
 )
 
@@ -41,6 +44,7 @@ fun BudgetState.entry(m: Movement, accountId: Long? = null) = Entry(
     cents = m.amount_cents,
     plus = !m.isTransfer || m.to_id == accountId,
     gain = !m.isTransfer,
+    loss = false,
     sheet = Sheet.EditMovement(m),
 )
 
@@ -56,6 +60,7 @@ fun BudgetState.entry(x: Trade, inAccount: Boolean): Entry {
         cents = x.amount_cents.absoluteValue,
         plus = inAccount && x.amount_cents < 0,
         gain = false,
+        loss = false,
         sheet = Sheet.EditTrade(x),
     )
 }

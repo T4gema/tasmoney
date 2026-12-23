@@ -45,6 +45,12 @@ fun InboxScreen(state: BudgetState) = LazyColumn(
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
+    item {
+        Text(
+            if (state.canReadNotifications) t.inboxAbout else t.inboxAboutScreenshots,
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (state.pending.isEmpty()) item {
         Column(Modifier.fillMaxWidth().padding(vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (state.mascot) Mascot(Mood.Calm, Modifier.size(140.dp))
@@ -110,8 +116,8 @@ private fun PendingCard(p: Pending, state: BudgetState) = Column(Modifier.fillMa
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            (if (income) "+" else "") + money(if (income) -p.amount_cents else p.amount_cents),
-            color = if (income) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+            (if (income) "+" else "") + money(-p.amount_cents),
+            color = if (income) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Black,
         )

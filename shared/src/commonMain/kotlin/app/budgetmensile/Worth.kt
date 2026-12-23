@@ -299,6 +299,22 @@ fun BudgetRepository.worthHistory(): List<MonthWorth> =
         MonthWorth(y.toInt(), m.toInt(), rows.map { MonthWorth.Part(it.pillar_id, it.name, it.cents) })
     }
 
+/** Quanto è cambiato il patrimonio in un mese, e quanta parte viene da ciò che si è messo da parte. */
+data class WorthChange(val year: Int, val month: Int, val cents: Long, val savedCents: Long) {
+    /** Prezzi, interessi, saldi corretti a mano. */
+    val otherCents: Long get() = cents - savedCents
+}
+
+/** Dal mese più recente. Se l'app è rimasta chiusa per mesi, il risparmio di quei mesi si somma. */
+fun worthChanges(history: List<MonthWorth>, flows: List<MonthFlow>): List<WorthChange> = history.zipWithNext { now, before ->
+    fun order(year: Int, month: Int) = year * 12 + month
+    val between = order(before.year, before.month) + 1..order(now.year, now.month)
+    WorthChange(
+        now.year, now.month, now.totalCents - before.totalCents,
+        flows.filter { order(it.year, it.month) in between }.sumOf { it.savedCents },
+    )
+}
+
 /** Esegue [change] senza che i saldi dei conti ne risentano. */
 internal fun BudgetRepository.keepingBalances(change: () -> Unit) {
     val before = accounts()

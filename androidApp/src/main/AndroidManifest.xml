@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Solo per i prezzi di borsa. Le statistiche della libreria che legge gli screenshot restano tolte, più sotto. -->
+    <!-- Per chiedere impronta o volto all'apertura, se l'utente lo vuole. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Solo per i prezzi di borsa. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -52,10 +53,5 @@
             </intent-filter>
         </service>
         <receiver android:name=".RegisterPayment" android:exported="false" />
-
-        <!-- L'invio di statistiche della libreria che legge gli screenshot. -->
-        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
-        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
-        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />
     </application>
 </manifest>

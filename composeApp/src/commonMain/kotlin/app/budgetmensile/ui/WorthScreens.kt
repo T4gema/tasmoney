@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,9 +54,12 @@ import app.budgetmensile.Position
 import app.budgetmensile.QUANTITY_DIGITS
 import app.budgetmensile.Weight
 import app.budgetmensile.gain
+import app.budgetmensile.worthChanges
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.number
 
 @Composable
 fun WorthScreen(state: BudgetState, files: FileActions) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
@@ -121,6 +125,7 @@ private fun WorthCard(state: BudgetState) = Column(Modifier.fillMaxWidth().panel
     val all = state.worthPoints
     if (all.size < 2) {
         Text(t.chartStarts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoreCharts(state)
         return@Column
     }
     var range by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -135,6 +140,79 @@ private fun WorthCard(state: BudgetState) = Column(Modifier.fillMaxWidth().panel
     val part = points.first().second.takeIf { it > 0 }?.let { " (" + signedPercent(change * 100.0 / it) + ")" }.orEmpty()
     Text(t.changeIn(withSign(change) + part), color = changeColor(change), style = MaterialTheme.typography.bodyMedium)
     DateLine(points) { money(it) }
+    MoreCharts(state)
+}
+
+@Composable
+private fun MoreCharts(state: BudgetState) =
+    OutlinedButton(onClick = { state.screen = Screen.Charts }, Modifier.fillMaxWidth().padding(top = 16.dp)) { Text(t.moreCharts) }
+
+/** Perché il patrimonio cambia: ogni mese a confronto col precedente, quanto si riesce a tenere, entrate e spese. */
+@Composable
+fun ChartsScreen(state: BudgetState) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+    item { ChartCard(t.changeByMonth) { ChangeChart(state) } }
+    item { ChartCard(t.savingPower, t.savingPowerHint) { RateChart(state) } }
+    if (state.months.isNotEmpty()) item { ChartCard(t.incomeAndSpending) { MonthColumns(state.months) } }
+}
+
+@Composable
+private fun ChartCard(title: String, hint: String? = null, content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).panel().padding(20.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (hint != null) Small(hint)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+
+@Composable
+private fun Small(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+private const val MONTHS_SHOWN = 12
+
+/** Il mese scelto a sinistra, il suo valore a destra. */
+@Composable
+private fun Picked(state: BudgetState, year: Int, month: Int, value: String, cents: Long, detail: String? = null) =
+    Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+        val running = year == state.today.year && month == state.today.month.number
+        Text(t.month(year, month) + if (running) ", " + t.monthRunning else "", Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(value, color = changeColor(cents), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+@Composable
+private fun ChangeChart(state: BudgetState) {
+    val shown = worthChanges(state.worth, state.months).take(MONTHS_SHOWN).reversed()
+    if (shown.isEmpty()) return Small(t.changeNeedsMonths)
+    var picked by remember(shown) { mutableStateOf(shown.lastIndex) }
+    val m = shown[picked]
+    Picked(state, m.year, m.month, withSign(m.cents), m.cents)
+    SignedColumns(shown.map { MonthValue(it.year, it.month, it.cents) }, picked) { picked = it }
+    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Stat(t.fromSaving, withSign(m.savedCents), Modifier.weight(1f), color = changeColor(m.savedCents))
+        Stat(t.fromTheRest, withSign(m.otherCents), Modifier.weight(1f), color = changeColor(m.otherCents))
+    }
+    Small(t.fromTheRestHint, Modifier.padding(top = 8.dp))
+    if (shown.size > 1) Small(t.averageChange(withSign(shown.sumOf { it.cents } / shown.size)), Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun RateChart(state: BudgetState) {
+    val shown = state.months.filter { it.savingPercent != null }.take(MONTHS_SHOWN).reversed()
+    if (shown.isEmpty()) return Small(t.savingNeedsIncome)
+    var picked by remember(shown) { mutableStateOf(shown.lastIndex) }
+    val m = shown[picked]
+    Picked(state, m.year, m.month, "${m.savingPercent}%", m.savedCents, t.savedOf(money(m.savedCents), money(m.incomeCents)))
+    // Un mese con poche entrate può dare -900%: oltre il -100% la colonna si ferma, la cifra no.
+    SignedColumns(shown.map { MonthValue(it.year, it.month, it.savingPercent!!.toLong().coerceAtLeast(-100)) }, picked) { picked = it }
+    // Sul totale, non sulla media delle percentuali: un mese con poche entrate peserebbe quanto gli altri.
+    val done = shown.filter { it.year != state.today.year || it.month != state.today.month.number }
+    if (done.isNotEmpty()) {
+        val rate = (done.sumOf { it.savedCents } * 100.0 / done.sumOf { it.incomeCents }).roundToInt()
+        Small(t.averageRate("$rate%"), Modifier.padding(top = 8.dp))
+    }
 }
 
 /** Tutti gli strumenti insieme: quanto valgono, quanto hanno reso, e la giornata di borsa. */

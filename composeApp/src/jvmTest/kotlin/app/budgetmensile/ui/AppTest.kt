@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.budgetmensile.BackupSnapshot
 import app.budgetmensile.BackupWorthDay
 import app.budgetmensile.BudgetRepository
 import app.budgetmensile.Cell
@@ -60,6 +61,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -80,6 +84,7 @@ class AppTest {
     private var allowed = true
     private val downloads = mutableListOf<QuoteRequest>()
     private var quotes = emptyMap<String, Quote>()
+    private var secure = true
     private val platform = object : Platform {
         override val strings get() = Strings.of(language)
         override val defaultCurrency = "EUR"
@@ -87,6 +92,7 @@ class AppTest {
             CurrencyOption("EUR", "Euro"), CurrencyOption("USD", "US Dollar"), CurrencyOption("JPY", "Yen"),
         )
         override val canAddWidget = true
+        override val canLock get() = secure
         override val readsNotifications get() = allowed
         override val instruments = listOf(
             Instrument("IE00B4L5Y983", "iShares Core MSCI World", InstrumentKind.Etf),
@@ -145,6 +151,7 @@ class AppTest {
         assertEquals(125_000, state.open?.summary?.budgetCents)
 
         onNodeWithContentDescription("Aggiungi spesa").performClick()
+        onNodeWithText("Aggiungi spesa").performClick()
         onNode(hasSetTextAction() and hasText("Importo")).performTextInput("12,50")
         onNode(hasSetTextAction() and hasText("Nota")).performTextInput("Pane")
         onNodeWithText("Salva").performScrollTo().performClick()
@@ -275,6 +282,115 @@ class AppTest {
             waitForIdle()
             assertEquals(Screen.Accounts, state.screen)
             assertEquals(listOf(50_000L), state.accounts.map { it.balanceCents })
+        }
+    }
+
+    @Test fun readyCategoriesComeAfterTheOnesInUse() {
+        fill()
+        repo.addExpense(500, today, "Vet", "animali")
+        repo.addExpense(500, today, "Corda", "Arrampicata")
+        state.refresh()
+        assertTrue(state.categories.indexOf("Arrampicata") < state.categories.indexOf("Viaggi"))
+        assertEquals(1, state.categories.count { it.equals("Animali", ignoreCase = true) })
+        screen {
+            state.sheet = Sheet.NewExpense()
+            onNode(hasSetTextAction() and hasText("Importo")).performTextInput("90")
+            onNodeWithText("Altre (", substring = true).performScrollTo().performClick()
+            onNodeWithText("Viaggi").performScrollTo().performClick()
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertNull(state.sheet)
+            assertEquals("Viaggi", state.open!!.expenses.single { it.amount_cents == 9_000L }.category)
+            state.sheet = Sheet.NewBill
+            onNodeWithText("Arrampicata").performScrollTo().performClick()
+            onNode(hasSetTextAction() and hasText("Arrampicata")).assertExists()
+        }
+    }
+
+    @Test fun lockHidesEverythingAndKeepsWhatWasBeingTyped() {
+        fill()
+        var asked = 0
+        var succeed = false
+        val files = FileActions(authenticate = { _, done -> asked++; if (succeed) done() })
+        runDesktopComposeUiTest(412, 892) {
+            setContent { BudgetTheme(false) { App(state, files) } }
+            onNodeWithContentDescription("Impostazioni").performClick()
+            onNodeWithText("Blocca l'app").performScrollTo().performClick()
+            assertEquals(false, state.appLock)
+            succeed = true
+            onNodeWithText("Blocca l'app").performClick()
+            assertTrue(state.appLock && !state.locked)
+            state.back()
+            state.sheet = Sheet.NewExpense()
+            onNode(hasSetTextAction() and hasText("Nota")).performTextInput("Meccanico")
+            state.left()
+            now += 30.seconds
+            state.returned()
+            assertEquals(false, state.locked)
+            succeed = false
+            asked = 0
+            state.left()
+            now += 2.minutes
+            state.returned()
+            onNodeWithText("Tasmoney è bloccata").assertIsDisplayed()
+            onNodeWithText("Home").assertDoesNotExist()
+            onNodeWithText("Meccanico").assertDoesNotExist()
+            assertEquals(1, asked)
+            shot("56-bloccata")
+            // Uscendo la richiesta si chiude: al ritorno riparte da sola.
+            state.left()
+            state.returned()
+            waitForIdle()
+            assertEquals(2, asked)
+            succeed = true
+            onNodeWithText("Sblocca").performClick()
+            onNodeWithText("Meccanico").assertExists()
+        }
+        // Riaperta da capo chiede di nuovo; senza più un blocco schermo non deve chiudere fuori.
+        assertEquals(true, BudgetState(repo, platform, { now }) { today }.locked)
+        secure = false
+        assertEquals(false, BudgetState(repo, platform, { now }) { today }.locked)
+    }
+
+    @Test fun addButtonOffersTypingOrAScreenshot() {
+        fill()
+        var picked = 0
+        runDesktopComposeUiTest(412, 892) {
+            setContent { BudgetTheme(false) { App(state, FileActions(pickScreenshot = { picked++ })) } }
+            onNodeWithContentDescription("Aggiungi spesa").performClick()
+            shot("57-menu-spesa")
+            onNodeWithText("Importa da uno screenshot").performClick()
+            assertEquals(1, picked)
+            assertTrue(!state.adding && state.sheet == null)
+            onNodeWithContentDescription("Aggiungi spesa").performClick()
+            assertTrue(state.canGoBack)
+            state.back()
+            assertTrue(!state.adding && !state.canGoBack)
+            onNodeWithText("Importa da uno screenshot").assertDoesNotExist()
+            state.visit(Screen.Inbox)
+            onNodeWithText("Importa da uno screenshot").assertDoesNotExist()
+        }
+    }
+
+    @Test fun envelopeAndSettingsOpenFromEveryTabAndGoBackThere() {
+        fill()
+        notify("Pagamento", "Hai pagato 12,50 € presso Bar Sport")
+        screen {
+            state.screen = Screen.Worth
+            onNodeWithContentDescription("1 pagamento da confermare").performClick()
+            assertEquals(Screen.Inbox, state.screen)
+            onNodeWithContentDescription("Impostazioni").performClick()
+            assertEquals(Screen.Settings, state.screen)
+            onNodeWithContentDescription("Indietro").performClick()
+            assertEquals(Screen.Worth, state.screen)
+        }
+    }
+
+    @Test fun chartsExplainWhyTheWorthChanges() {
+        screen {
+            state.screen = Screen.Charts
+            onNodeWithText("Parte dal mese prossimo", substring = true).assertIsDisplayed()
+            state.back()
+            assertEquals(Screen.Worth, state.screen)
         }
     }
 
@@ -523,6 +639,15 @@ class AppTest {
         state.screen = Screen.Worth
         screen { shot("en-net-worth") }
         screen { reach("World ETF"); shot("en-investments") }
+        val saved = repo.exportBackup()
+        repo.restore(saved.copy(snapshots = listOf(1_246_000L, 1_310_000, 1_352_000, 1_330_000, 1_441_000)
+            .mapIndexed { i, cents -> BackupSnapshot("2026-${(7 + i).toString().padStart(2, '0')}", 0, "Cash", cents) } +
+            saved.snapshots.filter { it.month == "2026-12" }))
+        state.refresh()
+        state.screen = Screen.Charts
+        tall("en-charts", 1250)
+        repo.restore(saved)
+        state.refresh()
         // Per la GIF del README: schermate intere, poi scorse come su un telefono.
         notify("Payment", "You spent €12.40 at Corner Bakery", "Bank")
         notify("Bank", "You received €150.00 from Anna Smith", "Bank")
@@ -800,6 +925,7 @@ class AppTest {
         screen { state.screen = Screen.History; shot("19-mesi") }
         state.screen = Screen.Home
         screen { state.sheet = Sheet.NewExpense(); shotSheet("20-spesa-conto", "Nuova spesa") }
+        screen { state.sheet = Sheet.NewExpense(); shotSheet("55-categorie", "Nuova spesa") }
         screen { state.sheet = Sheet.NewTransfer(); shotSheet("21-giroconto", "Nuovo giroconto") }
         screen { state.sheet = Sheet.EditAccount(state.accounts.last()); shotSheet("22-modifica-conto", "Modifica conto") }
         state.sheet = null

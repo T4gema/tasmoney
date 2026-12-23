@@ -101,12 +101,16 @@ val CURRENCIES = (
 
 data class CurrencyOption(val code: String, val name: String)
 
+private val LOCK_AFTER = 1.minutes
+
 /** Ciò che dipende dal telefono: lingua, paese, valute. */
 interface Platform {
     val strings: Strings
     val defaultCurrency: String
     val currencies: List<CurrencyOption>
     val canAddWidget: Boolean
+    /** Il telefono ha un blocco schermo: senza, non ci sarebbe modo di riaprire l'app. */
+    val canLock: Boolean
     /** Su iPhone nessuna app può leggere le notifiche delle altre. */
     val canReadNotifications: Boolean get() = true
     /** L'utente ha permesso di leggere le notifiche. */
@@ -128,6 +132,7 @@ sealed interface Screen {
     data class Account(val id: Long) : Screen
     data object Worth : Screen
     data class Holding(val id: Long) : Screen
+    data object Charts : Screen
     data object History : Screen
     data class Detail(val periodId: Long) : Screen
     data object Bills : Screen
@@ -218,6 +223,7 @@ class BudgetState(
         private set
     var themeMode by mutableStateOf(ThemeMode.System)
         private set
+    /** Prima quelle usate di più, poi quelle pronte. */
     var categories by mutableStateOf<List<String>>(emptyList())
         private set
     var mascot by mutableStateOf(true)
@@ -239,7 +245,22 @@ class BudgetState(
     var planTips by mutableStateOf(true)
         private set
     var screen by mutableStateOf<Screen>(Screen.Home)
+    /** Da dove si sono aperte le impostazioni o i pagamenti da confermare. */
+    private var before: Screen = Screen.Home
     var sheet by mutableStateOf<Sheet?>(null)
+    /** Il menu del pulsante "Spesa" è aperto. */
+    var adding by mutableStateOf(false)
+    val canGoBack get() = !locked && (adding || screen != Screen.Home)
+    /** Chiede impronta, volto o codice del telefono all'apertura. */
+    var appLock by mutableStateOf(false)
+        private set
+    var locked by mutableStateOf(false)
+        private set
+    val canLock get() = platform.canLock
+    private var leftAt: Instant? = null
+    /** Cresce a ogni ritorno: uscendo, il telefono chiude la richiesta di sblocco e va rifatta. */
+    var returns by mutableStateOf(0)
+        private set
     var message by mutableStateOf<String?>(null)
     var pendingRestore by mutableStateOf<Backup?>(null)
     /** Un foglio letto, con ciò che l'importazione aggiungerebbe. */
@@ -250,6 +271,36 @@ class BudgetState(
 
     init {
         refresh()
+        locked = appLock && canLock
+    }
+
+    fun enableLock(on: Boolean) {
+        repo.setAppearance("app_lock", if (on) "on" else "off")
+        refresh()
+    }
+
+    fun unlock() {
+        locked = false
+    }
+
+    /** L'app non è più davanti agli occhi. */
+    fun left() {
+        leftAt = clock()
+    }
+
+    /** Un salto breve, per copiare un importo o scegliere un file, non richiede di sbloccare di nuovo. */
+    fun returned() {
+        val away = leftAt?.let { clock() - it } ?: return
+        leftAt = null
+        returns++
+        // Un tempo negativo è l'orologio spostato indietro.
+        if (appLock && canLock && (away >= LOCK_AFTER || away.isNegative())) locked = true
+    }
+
+    /** Impostazioni e pagamenti si aprono da ovunque, e tornando indietro si è dove si era. */
+    fun visit(target: Screen) {
+        if (screen != Screen.Settings && screen != Screen.Inbox) before = screen
+        screen = target
     }
 
     /** Da richiamare anche quando l'app torna in primo piano: giorno e lingua possono essere cambiati. */
@@ -277,24 +328,34 @@ class BudgetState(
         look = Look.entries.find { it.name == repo.appearance("look") } ?: Look.Paper
         themeMode = ThemeMode.entries.find { it.name == repo.appearance("theme") } ?: ThemeMode.System
         canUndoImport = repo.canUndoImport()
-        categories = repo.frequentCategories()
+        val used = repo.frequentCategories()
+        categories = used + strings.readyCategories.filter { ready -> used.none { it.equals(ready, ignoreCase = true) } }
         mascot = repo.mascotEnabled
         autoQuotes = repo.autoQuotes
         quotesOnlyOnWifi = repo.quotesOnlyOnWifi
         planTips = repo.appearance("plan_tips") != "off"
+        appLock = repo.appearance("app_lock") == "on"
+        // Tolto il blocco schermo dal telefono, non resterebbe modo di entrare.
+        if (!canLock) locked = false
     }
 
     fun back() {
+        if (adding) {
+            adding = false
+            return
+        }
         screen = when (screen) {
             is Screen.Detail -> Screen.History
             is Screen.Account -> Screen.Accounts
-            is Screen.Holding -> Screen.Worth
+            is Screen.Holding, Screen.Charts -> Screen.Worth
+            Screen.Settings, Screen.Inbox -> before
             else -> Screen.Home
         }
     }
 
     /** Dal widget o dal pulsante rapido. Senza un periodo aperto mostra la schermata iniziale. */
     fun startExpense() {
+        adding = false
         screen = Screen.Home
         sheet = if (open != null) Sheet.NewExpense() else null
     }
@@ -345,7 +406,7 @@ class BudgetState(
         refresh()
         message = if (found.isEmpty()) strings.nothingFound else strings.imported(result)
         sheet = null
-        if (result.added > 0) screen = Screen.Inbox
+        if (result.added > 0) visit(Screen.Inbox)
     }
 
     fun accountOf(p: Pending): Long? = p.account_id ?: if (p.amount_cents < 0) incomeAccount() else expenseAccount()

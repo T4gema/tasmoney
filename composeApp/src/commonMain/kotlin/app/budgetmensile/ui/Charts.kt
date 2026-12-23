@@ -249,7 +249,6 @@ fun SavingColumns(months: List<MonthFlow>) {
     val m = shown[picked]
     val plus = MaterialTheme.colorScheme.tertiary
     val minus = MaterialTheme.colorScheme.error
-    val line = MaterialTheme.colorScheme.onSurface
     Row(verticalAlignment = Alignment.Bottom) {
         Text(t.month(m.year, m.month), Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
@@ -261,37 +260,48 @@ fun SavingColumns(months: List<MonthFlow>) {
         }
     }
     Spacer(Modifier.height(12.dp))
+    SignedColumns(shown.map { MonthValue(it.year, it.month, it.savedCents) }, picked) { picked = it }
+    if (shown.size > 1) Text(
+        t.averageSaving(money(shown.sumOf { it.savedCents } / shown.size)), Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+data class MonthValue(val year: Int, val month: Int, val value: Long)
+
+/** Una colonna per mese, dal più vecchio: sopra la linea i valori positivi, sotto i negativi. Toccando si sceglie il mese. */
+@Composable
+fun SignedColumns(months: List<MonthValue>, picked: Int, onPick: (Int) -> Unit) {
+    val plus = MaterialTheme.colorScheme.tertiary
+    val minus = MaterialTheme.colorScheme.error
+    val line = MaterialTheme.colorScheme.onSurface
     Canvas(
-        Modifier.fillMaxWidth().height(130.dp).clearAndSetSemantics { }.pointerInput(shown) {
-            detectTapGestures { picked = (it.x / size.width * shown.size).toInt().coerceIn(shown.indices) }
+        Modifier.fillMaxWidth().height(130.dp).clearAndSetSemantics { }.pointerInput(months) {
+            detectTapGestures { onPick((it.x / size.width * months.size).toInt().coerceIn(months.indices)) }
         },
     ) {
-        val top = shown.maxOf { it.savedCents }.coerceAtLeast(0)
-        val bottom = shown.minOf { it.savedCents }.coerceAtMost(0)
+        val top = months.maxOf { it.value }.coerceAtLeast(0)
+        val bottom = months.minOf { it.value }.coerceAtMost(0)
         val unit = size.height / (top - bottom).coerceAtLeast(1)
         val zero = top * unit
-        val slot = size.width / shown.size
+        val slot = size.width / months.size
         val bar = (slot * 0.6f).coerceAtMost(40.dp.toPx())
-        shown.forEachIndexed { i, month ->
-            val h = month.savedCents.absoluteValue * unit
+        months.forEachIndexed { i, m ->
+            val h = m.value.absoluteValue * unit
             drawRect(
-                (if (month.savedCents < 0) minus else plus).copy(alpha = if (i == picked) 1f else 0.45f),
-                Offset(slot * (i + 0.5f) - bar / 2, if (month.savedCents < 0) zero else zero - h), Size(bar, h),
+                (if (m.value < 0) minus else plus).copy(alpha = if (i == picked) 1f else 0.45f),
+                Offset(slot * (i + 0.5f) - bar / 2, if (m.value < 0) zero else zero - h), Size(bar, h),
             )
         }
         drawLine(line, Offset(0f, zero), Offset(size.width, zero), 2.dp.toPx())
     }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics { }) {
-        shown.forEachIndexed { i, month ->
+        months.forEachIndexed { i, m ->
             Text(
-                t.monthShort(month.month).let { if (shown.size > 8) it.take(1).uppercase() else it }, Modifier.weight(1f),
+                t.monthShort(m.month).let { if (months.size > 8) it.take(1).uppercase() else it }, Modifier.weight(1f),
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (i == picked) FontWeight.Black else null,
             )
         }
     }
-    if (shown.size > 1) Text(
-        t.averageSaving(money(shown.sumOf { it.savedCents } / shown.size)), Modifier.padding(top = 8.dp),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

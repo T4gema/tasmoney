@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fdroid>
+	<repo icon="icon.png" name="Tasmoney" pubkey="30820508308202f0a003020102020900accccfddcd6fbc18300d06092a864886f70d01010c05003031310f300d060355040a1306543467656d61311e301c060355040313155461736d6f6e657920462d44726f6964207265706f3020170d3236313232333138343530355a180f32303539313033313138343530355a3031310f300d060355040a1306543467656d61311e301c060355040313155461736d6f6e657920462d44726f6964207265706f30820222300d06092a864886f70d01010105000382020f003082020a0282020100d8b1ea7439fadb2c7e565bf27f00b0cedbf27eca49f391263a1887feac028d5206af7cb46a83f22715b1c11088ef86c3362d4bbe0094a7003b8cc45e063f5f623a9f1ea30b8e68ca8815914d27911c578e769b205fd365f6bdb49b4e8b9028af2d2b2929b97213081711a4d6a5086b79a13eecc0463aba093e8335dbe29e55c924feca3f7622228638212ae2c3d22a1590a45688552ed6ae2c45a0e5b43116ef4cff0ccc88be18277adb9fa8247f60e68005b1bc5b2f1398302bfb96a8f044870e13dd4c82a727682ed2cd98ba8a86e898b59c2badeba1f8e46921e91030a81cb5391fb60fa528abfba849d1269e6c5059a9e12d2bc9b99aeaa72ba4cf6996b01467109312303b59805ad6c88e1e8b3c0b458b5de0b4aa50fae712991674ca4c5a838ed1e7921d64419ea5f256a7e1c082ebfcc38d82a1016007a71a4e47d4379f20414409b064734277604e2fda460765657655fed17b1c3750750aa3335653ef8a8a80b4064fb6d1dc1e6bf13e7e02f9f28d5a77a02fa1531828bbcea4b45474ab2b96714cb7d82bcb35772d91ef937297384f486826fa7659b5ed9f39df9c6bc9712dd19ebe15dabbd89cbc1c3d84b56a1e4219148501ab341116889df744eb4a875d0649f1b1a7f33e0f2e4552d2b4898c27c4d731f08834fb5a171eb0e304f9c9f4a90dbc0ebc3360cd3f2ce33745f2029ba7e6d73ae96afc799112fd6b0203010001a321301f301d0603551d0e04160414d86c418637ca8a68098e7faff4a2b9a886dc4c74300d06092a864886f70d01010c05000382020100a94c5bb55d60cbf79894618aa419fe74b709e8dfd71d75825e76915ce9ff40cfd671a8cbe1b2a76b806bd36bcdd96aedf0db49961a0dd906b8f31ce29e9d7f44f8fa0e769f7990cf995d8a2ad9626b1988debe57e8f4143e17de1343ba00a9ca81a81e09427b0ed99ae2cf5f2dca45e87126ada781321d4ce13da4d981df1f5dbba71315cb7ea6959cd00ea1134a0db610885f4709bf1186aa95130f353ebe38a5755548f1aeaec9679d4bf1e5bdd9be630e2bbbb466f2c79323cb76cc43a83b6f301996e2288799bf602e056296b42a5dd51289f5d20005740b6025404016aa386da41a0589ab4a723fe4f694b6704a915f9727943c5f0bbd58bd03511e7accc6bb16ce6a105478f89456155cc7996d11ddb9b6a80e574d6d1251cee6b391c143c667e0558f64cf1e0105192c927030d7ddc2122708c43a3bcd99272e4a77adbc75297df0fb8fb4bc35fc94d65f41699c312c516c0449790ff9dfe81638d69bc8252e5827fbb2a1a6f8b33b061403adf76230d8d389de39c52bb2c4f9e2609650dd9e2b7d6c1831915644f9e29d3ae606e759c80678ba3de3fa855e6a9ba170466dd775cf5d83bace6bbab4f2e1e8169add7055018f74847c5f9d76ebc971607494641eedc1d0152941e194be67762e4d77f167b2e638a3393edfb45031f9337dcac253ca6a79954cbe52a2b066314954a508cfac498bdb738135ef8efdc8e9" timestamp="1798051575" url="https://t4gema.github.io/tasmoney/fdroid/repo" version="20002">
+		<description>The official Tasmoney app, by T4gema. Budget until payday, accounts and net worth, all on your phone.</description>
+	</repo>
+	<application id="io.github.t4gema.tasmoney">
+		<id>io.github.t4gema.tasmoney</id>
+		<added>2026-12-23</added>
+		<lastupdated>2026-12-23</lastupdated>
+		<name>Tasmoney</name>
+		<summary>Budget until payday, accounts and net worth, all on your phone</summary>
+		<desc>Tasmoney tells you how much you can spend until payday, and how your net worth is doing. No account, no ads, no tracking: your data stays on your phone.
+
+* Budget until payday: how much is left and how much per day, with fixed bills set aside
+* &quot;Can I afford it?&quot;: type a price and see how your daily budget changes
+* Accounts, income, transfers and savings accounts with daily interest
+* Net worth with ETFs, stocks and bonds, gains and charts
+* Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them
+* App lock with fingerprint, face or phone code
+* CSV export, JSON backup, import from an .xlsx spreadsheet
+* A Tasmanian devil who comments on your spending
+
+The internet is used only to download market prices of instruments listed in Milan, and you can turn this off. The app downloads the same public file for everyone, so the request does not reveal what you own.
+
+In English and Italian. This is not financial advice.
+</desc>
+		<license>GPL-3.0-only</license>
+		<categories>Money</categories>
+		<category>Money</category>
+		<web>https://t4gema.github.io/tasmoney/</web>
+		<source>https://github.com/T4gema/tasmoney</source>
+		<tracker>https://github.com/T4gema/tasmoney/issues</tracker>
+		<changelog>https://github.com/T4gema/tasmoney/releases</changelog>
+		<author>T4gema</author>
+		<marketversion>0.8.4</marketversion>
+		<marketvercode>13</marketvercode>
+		<antifeatures>NonFreeAssets</antifeatures>
+		<package>
+			<version>0.8.4</version>
+			<versioncode>13</versioncode>
+			<apkname>tasmoney-13.apk</apkname>
+			<hash type="sha256">5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156</hash>
+			<size>34655933</size>
+			<sdkver>26</sdkver>
+			<targetSdkVersion>37</targetSdkVersion>
+			<added>2026-12-23</added>
+			<sig>ef0909b78a2a8018b5dbaf240eae3de2</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,POST_NOTIFICATIONS,USE_BIOMETRIC,io.github.t4gema.tasmoney.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<nativecode>arm64-v8a,armeabi-v7a,x86_64</nativecode>
+		</package>
+	</application>
+</fdroid>

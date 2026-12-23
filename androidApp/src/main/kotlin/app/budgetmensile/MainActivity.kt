@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
@@ -47,8 +48,15 @@ class MainActivity : ComponentActivity() {
     private val backupSource = registerForActivityResult(OpenDocument()) { uri -> read(uri) }
     private val sheetSource = registerForActivityResult(OpenDocument()) { uri -> readSheet(uri) }
     private val screenshotSource = registerForActivityResult(PickVisualMedia()) { uri ->
-        if (uri != null) readScreenshot(this, uri, state)
+        if (uri != null) lifecycleScope.launch { readScreenshot(applicationContext, uri, state) }
     }
+    private var onUnlocked: () -> Unit = {}
+    private val olderLock = registerForActivityResult(StartActivityForResult()) {
+        asking = false
+        if (it.resultCode == RESULT_OK) onUnlocked()
+    }
+    /** Prima di Android 10 la richiesta è un'altra schermata: tornarne non è un ritorno nell'app, o ripartirebbe all'infinito. */
+    private var asking = false
     // Senza il permesso di avvisare, i pagamenti si trovano comunque nell'app.
     private val alertPermission = registerForActivityResult(RequestPermission()) { openListenerSettings() }
 
@@ -74,19 +82,35 @@ class MainActivity : ComponentActivity() {
             },
             // Alcuni gestori di file non riconoscono il tipo .xlsx: si accetta tutto e si controlla il contenuto.
             openSheet = { sheetSource.launch(arrayOf("*/*")) },
+            authenticate = { reason, onSuccess ->
+                onUnlocked = onSuccess
+                authenticate(reason, { asking = true; olderLock.launch(it) }, onSuccess)
+            },
             pickScreenshot = { screenshotSource.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
         )
         if (savedInstanceState == null) handle(intent)
         setContent {
-            BackHandler(enabled = state.screen != Screen.Home) { state.back() }
+            BackHandler(enabled = state.canGoBack) { state.back() }
             val dark = isDark(state.themeMode)
             // Le icone di sistema seguono il tema scelto nell'app, non quello del telefono.
             LaunchedEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
+            LaunchedEffect(state.appLock) { hideFromRecents(state.appLock) }
             BudgetTheme(dark, state.look) { App(state, files) }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!asking) state.returned()
+    }
+
+    // Non in onStop, che può arrivare diversi secondi dopo.
+    override fun onPause() {
+        super.onPause()
+        state.left()
     }
 
     override fun onResume() {
@@ -107,13 +131,13 @@ class MainActivity : ComponentActivity() {
             ACTION_ADD -> state.startExpense()
             ACTION_INBOX -> {
                 state.sheet = null
-                state.screen = Screen.Inbox
+                state.visit(Screen.Inbox)
             }
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
                 // Solo contenuti condivisi da altre app, mai file privati di questa.
-                if (uri?.scheme == "content") readScreenshot(this, uri, state)
+                if (uri?.scheme == "content") lifecycleScope.launch { readScreenshot(applicationContext, uri, state) }
             }
         }
     }

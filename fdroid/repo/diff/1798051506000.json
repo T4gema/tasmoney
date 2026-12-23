@@ -1,0 +1,44 @@
+{
+  "repo": {
+    "timestamp": 1798051575000
+  },
+  "packages": {
+    "io.github.t4gema.tasmoney": {
+      "metadata": {
+        "added": 1798051575000,
+        "lastUpdated": 1798051575000,
+        "screenshots": {
+          "phone": {
+            "en-US": [
+              {
+                "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/1.png",
+                "sha256": "bfe4889df68ed811f8a25021af62b41707f5a74b583b64ddd333bf45b524c1e0",
+                "size": 81505
+              },
+              {
+                "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/2.png",
+                "sha256": "252558ae538d4f46a4fb7c613b6322b1e7b680188cba5ba5183bc7745be20097",
+                "size": 67058
+              },
+              {
+                "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/3.png",
+                "sha256": "01b185c996d663c80a3bb13456698352a9181b378561032b344b9325947b2d2c",
+                "size": 62509
+              },
+              {
+                "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/4.png",
+                "sha256": "5efde9444c741cd57a8b20ffb1e52ac0fa05b6066b6ce285a16b145e8ceb0639",
+                "size": 49276
+              }
+            ]
+          }
+        }
+      },
+      "versions": {
+        "5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156": {
+          "added": 1798051575000
+        }
+      }
+    }
+  }
+}

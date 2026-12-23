@@ -1,0 +1,7 @@
+* App lock with fingerprint, face or phone code
+* Payments to confirm are behind the envelope, with a counter
+* The + button also imports a screenshot
+* Ready-made categories
+* New charts: net worth change, savings rate, income and spending
+* Expenses in red, settings from every screen
+* Screenshots are now read by Tesseract, which is open source

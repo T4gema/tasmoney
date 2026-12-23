@@ -32,6 +32,8 @@ import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.localizedStringForCurrencyCode
 import platform.Foundation.setValue
+import platform.LocalAuthentication.LAContext
+import platform.LocalAuthentication.LAPolicyDeviceOwnerAuthentication
 import platform.posix.memcpy
 
 internal fun NSData.toByteArray(): ByteArray {
@@ -52,6 +54,7 @@ class IosPlatform : Platform {
         get() = (listOf(defaultCurrency) + CURRENCIES).distinct().map { CurrencyOption(it, locale.localizedStringForCurrencyCode(it) ?: it) }
 
     override val canAddWidget = false
+    override val canLock get() = LAContext().canEvaluatePolicy(LAPolicyDeviceOwnerAuthentication, null)
     override val canReadNotifications = false
     override val readsNotifications = false
 

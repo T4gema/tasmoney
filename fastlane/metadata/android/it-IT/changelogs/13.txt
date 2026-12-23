@@ -1,0 +1,7 @@
+* Blocco dell'app con impronta, volto o codice
+* I pagamenti da confermare sono nella busta, con un contatore
+* Il pulsante + importa anche uno screenshot
+* Categorie già pronte
+* Nuovi grafici: variazione del patrimonio, capacità di risparmio, entrate e spese
+* Spese in rosso, impostazioni da ogni schermata
+* Gli screenshot ora li legge Tesseract, che è open source

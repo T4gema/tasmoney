@@ -102,7 +102,7 @@ fun ExpensesScreen(state: BudgetState) = LazyColumn(
 @Composable
 private fun InboxCard(state: BudgetState) = Row(
     Modifier.fillMaxWidth().padding(bottom = 12.dp).panel()
-        .clickable(role = Role.Button) { state.screen = Screen.Inbox }.padding(16.dp),
+        .clickable(role = Role.Button) { state.visit(Screen.Inbox) }.padding(16.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Icon(Icons.Default.Notifications, null)
@@ -441,8 +441,12 @@ internal fun LazyListScope.entryItems(entries: List<Entry>, state: BudgetState, 
                 supportingContent = e.detail?.let { { Text(it) } },
                 trailingContent = {
                     Text(
-                        (if (e.plus) "+" else "") + money(e.cents),
-                        color = if (e.gain) MaterialTheme.colorScheme.tertiary else Color.Unspecified,
+                        (if (e.plus) "+" else "") + money(if (e.loss) -e.cents else e.cents),
+                        color = when {
+                            e.gain -> MaterialTheme.colorScheme.tertiary
+                            e.loss -> MaterialTheme.colorScheme.error
+                            else -> Color.Unspecified
+                        },
                         style = MaterialTheme.typography.titleMedium,
                     )
                 },
@@ -502,8 +506,11 @@ internal fun MonthSummary(m: MonthFlow) {
     Text(t.month(m.year, m.month), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Stat(t.monthIncome, money(m.incomeCents), Modifier.weight(1f))
-        Stat(t.monthSpent, money(m.spentCents), Modifier.weight(1f))
+        Stat(
+            t.monthIncome, money(m.incomeCents), Modifier.weight(1f),
+            color = if (m.incomeCents > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+        )
+        Stat(t.monthSpent, money(m.spentCents), Modifier.weight(1f), color = signed(-m.spentCents))
         // Senza entrate registrate il risparmio non direbbe nulla.
         Stat(
             t.monthSaved,
@@ -535,7 +542,7 @@ private fun ClosedSummary(view: PeriodView, showDates: Boolean) = Column(Modifie
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Stat(t.budget, money(s.budgetCents), Modifier.weight(1f))
-        Stat(t.spent, money(s.spentCents), Modifier.weight(1f))
+        Stat(t.spent, money(s.spentCents), Modifier.weight(1f), color = signed(-s.spentCents))
         Stat(if (s.remainingCents < 0) t.over else t.leftover, money(s.remainingCents), Modifier.weight(1f), color = signed(s.remainingCents))
     }
 }

@@ -1,0 +1,14 @@
+Tasmoney ti dice quanto puoi spendere fino allo stipendio e come va il tuo patrimonio. Niente account, pubblicità o tracciamento: i dati restano sul telefono.
+
+* Budget fino allo stipendio: quanto resta e quanto al giorno, con le spese fisse messe da parte
+* "Posso permettermelo?": scrivi un prezzo e vedi come cambia il budget giornaliero
+* Conti, entrate, giroconti e conti deposito con interessi giornalieri
+* Patrimonio con ETF, azioni e obbligazioni, guadagni e grafici
+* Pagamenti letti dalle notifiche della banca o dagli screenshot, sul telefono, e registrati solo se confermi
+* Blocco dell'app con impronta, volto o codice
+* Esportazione CSV, backup JSON, importazione da un foglio .xlsx
+* Un diavolo della Tasmania che commenta le tue spese
+
+Internet serve solo a scaricare i prezzi di borsa degli strumenti quotati a Milano, e puoi disattivarlo. L'app scarica lo stesso file pubblico per tutti: la richiesta non rivela cosa possiedi.
+
+In italiano e in inglese. Non è consulenza finanziaria.
