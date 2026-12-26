@@ -28,7 +28,11 @@ jobs:
             -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build | grep -vE '^    ' | tail -40
           mkdir -p Payload prova && cp -R build/ios/Build/Products/Release-iphoneos/Budget.app Payload/
           zip -qry prova/Tasmoney-iPhone-unsigned.ipa Payload && ls -la prova
+      # Saved before the test, which can be slow: the app stays available whatever happens next.
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: prova, retention-days: 5 }
       - name: Try it in the simulator
+        timeout-minutes: 20
         run: |
           set -o pipefail
           SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 1')][-1])")
@@ -38,4 +42,4 @@ jobs:
           bash tools/ios-prova.sh "$SIM" build/ios/Build/Products/Debug-iphonesimulator/Budget.app
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: iphone, path: prova, retention-days: 5 }
+        with: { name: simulator, path: prova/*.png, retention-days: 5 }
