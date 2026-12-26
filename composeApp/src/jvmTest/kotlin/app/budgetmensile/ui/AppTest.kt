@@ -8,6 +8,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -351,6 +358,136 @@ class AppTest {
         assertEquals(false, BudgetState(repo, platform, { now }) { today }.locked)
     }
 
+    /** Tutto ciò che è scritto a schermo, campi compresi. */
+    private fun ComposeUiTest.texts(): List<String> {
+        waitForIdle()
+        return onAllNodes(SemanticsMatcher("tutti") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
+            n.config.getOrElseNullable(SemanticsProperties.Text) { null }.orEmpty().map { it.text } +
+                listOfNotNull(n.config.getOrElseNullable(SemanticsProperties.EditableText) { null }?.text)
+        }
+    }
+
+    @Test fun theEyeHidesEveryAmount() {
+        fill()
+        state.save {
+            addAccount("Corrente", 777_777, today)
+            addPillar("Lungo termine")
+        }
+        val account = state.accounts.single()
+        val pillar = state.pillars.first { it.id != null }.id!!
+        state.save {
+            addHolding(pillar, "Fondo", 1_234_000_000, 7_770_000_000, 7_000_000_000, null, today)
+            addBill("Luce", 7_777, "Casa", account.id, true)
+            addIncome(277_777, today, "Bonus", account.id)
+            addExpense(7_770, today, "Cena", "Cibo", account.id, false)
+        }
+        val money = Regex("""\d[\d.,]*\u00A0€|\d+[.,]\d\d(?!\d|%)""")
+        // Alta abbastanza da comporre anche ciò che di solito si raggiunge scorrendo.
+        runDesktopComposeUiTest(412, 4_000) {
+            setContent { BudgetTheme(false) { App(state, FileActions()) } }
+            val screens = listOf(
+                Screen.Home, Screen.Accounts, Screen.Account(account.id), Screen.Worth, Screen.Holding(state.positions.single().id),
+                Screen.Charts, Screen.History, Screen.Detail(state.closed.first().period.id), Screen.Bills, Screen.Expenses, Screen.Inbox,
+            )
+            // Prima la prova del contrario: con l'occhio aperto gli importi si vedono, quindi il controllo li trova.
+            assertTrue(texts().any { money.containsMatchIn(it) })
+            onNodeWithContentDescription("Nascondi gli importi").performClick()
+            assertTrue(state.hideAmounts)
+            onNodeWithContentDescription("zampe sugli occhi", substring = true).assertIsDisplayed()
+            screens.forEach {
+                state.screen = it
+                assertEquals(emptyList(), texts().filter(money::containsMatchIn), "$it")
+                onNodeWithContentDescription("Mostra gli importi").assertExists()
+            }
+            state.screen = Screen.Home
+            val sheets = listOf(
+                Sheet.EditPeriod, Sheet.EditBill(state.bills.single()), Sheet.EditAccount(state.accounts.single()), Sheet.Prices, Sheet.SortExpenses,
+                Sheet.EditHolding(state.positions.single()), Sheet.EditExpense(state.open!!.expenses.first()), Sheet.EditMovement(state.movements.first()),
+            )
+            sheets.forEach {
+                state.sheet = it
+                assertEquals(emptyList(), texts().filter(money::containsMatchIn), "$it")
+                state.sheet = null
+                waitForIdle()
+            }
+        }
+        // Resta così alla prossima apertura, e i dati sono sempre quelli veri.
+        assertTrue(BudgetState(repo, platform, { now }) { today }.hideAmounts)
+        assertEquals("1,00\u00A0€", state.money.format(100))
+    }
+
+    @Test fun typingAndSavingWorkWithHiddenAmounts() {
+        fill()
+        state.toggleAmounts()
+        screen {
+            state.sheet = Sheet.NewExpense()
+            onNode(hasSetTextAction() and hasText("Importo")).performTextInput("12,50")
+            assertTrue("12,50" in texts())
+            onNode(hasSetTextAction() and hasText("Nota")).performTextInput("Pane")
+            // La cifra nuova resta visibile anche passando a un altro campo; il resto della schermata no.
+            assertTrue("12,50" in texts() && texts().any { "••••" in it })
+            onAllNodesWithContentDescription("Mostra gli importi").onLast().performClick()
+            assertTrue("12,50" in texts())
+            onAllNodesWithContentDescription("Nascondi gli importi").onLast().performClick()
+            shotSheet("occhio-foglio", "Nuova spesa")
+            onNodeWithText("Salva").performScrollTo().performClick()
+            val saved = state.open!!.expenses.single { it.note == "Pane" }
+            assertEquals(1_250, saved.amount_cents)
+            // Modificare la nota non tocca l'importo nascosto.
+            state.sheet = Sheet.EditExpense(saved)
+            assertTrue("12,50" !in texts() && "••••" in texts())
+            onNode(hasSetTextAction() and hasText("Nota")).performTextInput("!")
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertEquals(1_250, state.open!!.expenses.single { it.id == saved.id }.amount_cents)
+            // Toccata per correggerla, si legge e resta leggibile.
+            state.sheet = Sheet.EditExpense(state.open!!.expenses.single { it.id == saved.id })
+            onNode(hasSetTextAction() and hasText("Importo")).performTextReplacement("13")
+            onNode(hasSetTextAction() and hasText("Nota")).performClick()
+            assertTrue("13" in texts())
+            state.sheet = null
+            state.sheet = Sheet.NewExpense("600")
+            assertTrue("600" in texts())
+            state.sheet = null
+            shot("occhio-home")
+            state.screen = Screen.Worth
+            shot("occhio-patrimonio")
+        }
+        screen(dark = true) { state.screen = Screen.Home; shot("occhio-scuro") }
+    }
+
+    /** I fotogrammi in cui Tas alza le zampe e, toccato, sbircia. */
+    @Test fun pawsRiseAndPeek() = runDesktopComposeUiTest(300, 300) {
+        var hiding by mutableStateOf(false)
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(LocalStrings provides Strings.of("it"), LocalMoney provides MoneyFormat("€")) {
+                BudgetTheme { Mascot(Mood.Calm, Modifier.size(300.dp), hiding) }
+            }
+        }
+        val frames = mutableListOf<Int>()
+        fun frame(name: String) {
+            val pixels = onRoot().captureToImage().asSkiaBitmap()
+            frames += pixels.readPixels()!!.contentHashCode()
+            File("build/screenshots/tas-$name.png").apply { parentFile.mkdirs() }
+                .writeBytes(Image.makeFromBitmap(pixels).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        frame("0")
+        hiding = true
+        listOf(120L, 100L, 150L, 1_000L).forEachIndexed { i, ms -> mainClock.advanceTimeBy(ms); frame("${i + 1}") }
+        // Senza il puntatore, che lascerebbe la sua ombra sull'immagine.
+        onNodeWithContentDescription("zampe sugli occhi", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeBy(500)
+        frame("5")
+        mainClock.advanceTimeBy(2_000)
+        frame("6")
+        assertEquals(frames[4], frames[6])
+        assertTrue(frames[5] != frames[4])
+        hiding = false
+        mainClock.advanceTimeBy(600)
+        frame("7")
+        assertEquals(frames[0], frames[7])
+    }
+
     @Test fun addButtonOffersTypingOrAScreenshot() {
         fill()
         var picked = 0
@@ -636,6 +773,9 @@ class AppTest {
         }
         state.refresh()
         screen { shot("en-home") }
+        state.toggleAmounts()
+        screen { shot("en-hidden") }
+        state.toggleAmounts()
         state.screen = Screen.Worth
         screen { shot("en-net-worth") }
         screen { reach("World ETF"); shot("en-investments") }
@@ -970,7 +1110,7 @@ class AppTest {
         screen { shot("7-scaduto") }
         runDesktopComposeUiTest(1200, 300) {
             setContent {
-                CompositionLocalProvider(LocalStrings provides Strings.of("it")) { BudgetTheme {
+                CompositionLocalProvider(LocalStrings provides Strings.of("it"), LocalMoney provides MoneyFormat("€")) { BudgetTheme {
                     Row(Modifier.background(MaterialTheme.colorScheme.surface)) {
                         Mood.entries.forEach { Mascot(it, Modifier.size(300.dp)) }
                     }

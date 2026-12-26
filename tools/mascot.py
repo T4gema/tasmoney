@@ -158,6 +158,16 @@ def mouth(mood):
             (K, "M108 141 L114 140 L112 147 Z", 0)]
 
 
+# La zampa destra, sollevata a coprire l'occhio quando gli importi sono nascosti. Sale dal basso: sotto continua oltre il bordo.
+PAW = ("M126 206 L122 124 Q104 112 105 92 Q105 78 114 78 Q117 64 128 66 Q136 57 146 66 Q158 63 161 77 "
+       "Q172 82 170 98 Q168 114 157 123 L172 206 L172 360 L126 360 Z")
+
+
+def paw():
+    return [(W, PAW, 9), (K, PAW, 0), (W, "M121 80 Q121 88 124 95", 2.6), (W, "M137 71 Q136 82 137 92", 2.6),
+            (W, "M153 78 Q152 87 149 94", 2.6)]
+
+
 def extras(mood):
     if mood == "Worried":
         drop = "M176 44 Q190 64 178 70 Q164 68 176 44 Z"
@@ -194,11 +204,6 @@ def svg(layers, disc=True):
             f'<circle cx="100" cy="100" r="97" fill="none" stroke="#2E2A26" stroke-width="5"/></svg>')
 
 
-if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "anteprima":
-    for m in MOODS:
-        pathlib.Path(sys.argv[2], f"{m}.svg").write_text(svg(background(m) + figure(m)))
-
-
 ANDROID = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 
 
@@ -218,6 +223,10 @@ def kotlin():
             out.append(f"    listOf(\n{rows(part)}\n    ),")
         out.append("    )\n}\n")
     out.append("/** Per battere le palpebre. */\ninternal val closedEyes by lazy {\n    listOf(\n" + rows(fit(eyes("Asleep"))) + "\n    )\n}\n")
+    out.append("/** Le zampe sugli occhi: destra e sinistra, si muovono da sole. */\ninternal val paws by lazy {\n    listOf(")
+    for part in (paw(), [(c, mirror(d), w) for c, d, w in paw()]):
+        out.append(f"    listOf(\n{rows(fit(part))}\n    ),")
+    out.append("    )\n}\n")
     return "\n".join(out)
 
 
@@ -252,3 +261,10 @@ if __name__ == "__main__" and len(sys.argv) == 1:
     (res / "ic_mascot_mono.xml").write_text(vector(monochrome(), group=place))
     (res / "ic_background.xml").write_text(vector(
         [(W, "M0 0 L200 0 L200 200 L0 200 Z", 0)] + tone(square=True), group='android:scaleX="0.54" android:scaleY="0.54"'))
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "anteprima":
+    for m in MOODS:
+        pathlib.Path(sys.argv[2], f"{m}.svg").write_text(svg(background(m) + figure(m)))
+        hiding = fit(paw() + [(c, mirror(d), w) for c, d, w in paw()])
+        pathlib.Path(sys.argv[2], f"{m}-zampe.svg").write_text(svg(background(m) + figure(m) + hiding))

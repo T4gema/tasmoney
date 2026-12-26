@@ -52,16 +52,16 @@ class BudgetWidget : AppWidgetProvider() {
                 }
                 val s = view.summary
                 setTextViewText(R.id.label, if (s.reservedCents > 0) t.free else t.left)
-                setTextViewText(R.id.amount, state.money.format(s.availableCents))
+                setTextViewText(R.id.amount, state.shownMoney.format(s.availableCents))
                 setTextViewText(
                     R.id.detail,
-                    s.dailyCents?.let { "${t.perDay}: ${state.money.format(it)}" } ?: t.mood(view.mood),
+                    s.dailyCents?.let { "${t.perDay}: ${state.shownMoney.format(it)}" } ?: t.mood(view.mood),
                 )
                 val used = if (s.budgetCents == 0L) 0 else (s.spentCents * 100 / s.budgetCents).coerceIn(0, 100).toInt()
                 setProgressBar(R.id.bar, 100, used, false)
                 setContentDescription(R.id.mascot, t.mascotDescription(view.mood))
                 setImageViewBitmap(R.id.mascot, mascotBitmap(view.mood, MASCOT_PX).asAndroidBitmap())
-                setTextColorRes(context, R.id.amount, if (s.availableCents < 0) R.color.widget_negative else R.color.widget_text)
+                setTextColorRes(context, R.id.amount, if (s.availableCents < 0 && !state.hideAmounts) R.color.widget_negative else R.color.widget_text)
             }
         }
 

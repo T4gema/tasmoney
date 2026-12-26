@@ -2,6 +2,7 @@ package app.budgetmensile.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -46,14 +47,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.budgetmensile.AccountBalance
 import app.budgetmensile.Instrument
@@ -112,7 +118,10 @@ private fun SheetWindow(state: BudgetState, content: @Composable () -> Unit) = M
     dragHandle = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HorizontalDivider(thickness = 1.5.dp, color = MaterialTheme.colorScheme.onSurface)
-            BottomSheetDefaults.DragHandle()
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                BottomSheetDefaults.DragHandle()
+                EyeButton(state, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+            }
         }
     },
 ) { content() }
@@ -303,7 +312,8 @@ private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: St
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }
 
     Title(if (editing == null) t.newExpense else t.editExpense)
-    AmountField(amount, t.amount) { amount = it; error = null }
+    // Da "Posso permettermelo?" arriva una cifra appena scritta, non una già registrata.
+    AmountField(amount, t.amount, secret = editing != null || from != null) { amount = it; error = null }
     TextField(note, t.note) {
         note = it
         // Propone la categoria dell'ultima volta, senza toccare quella scelta a mano.
@@ -593,7 +603,7 @@ private fun HoldingForm(state: BudgetState, editing: Position?, inPillar: Long?)
             Hint(t.boughtNowHint)
         }
     }
-    if (!valueOnly) NumberField(quantity, if (bond) t.nominal else if (bought) t.tradeUnits else t.quantity) { quantity = it; error = null }
+    if (!valueOnly) NumberField(quantity, if (bond) t.nominal else if (bought) t.tradeUnits else t.quantity, secret = true) { quantity = it; error = null }
     val automatic = isin != null && !valueOnly && state.canQuote
     if (bought) {
         AmountField(paidTotal, t.paidTotal) { paidTotal = it; error = null }
@@ -692,7 +702,7 @@ private fun TradeForm(state: BudgetState, position: Position, sell: Boolean, edi
 
     Title((if (editing != null) t.editTrade else if (sell) t.sell else t.buy) + ": " + position.name)
     Hint(t.tradeHint)
-    if (position.quantity != null) NumberField(quantity, if (position.bond) t.nominal else t.tradeUnits) { quantity = it; error = null }
+    if (position.quantity != null) NumberField(quantity, if (position.bond) t.nominal else t.tradeUnits, secret = true) { quantity = it; error = null }
     AmountField(amount, if (sell) t.receivedTotal else t.paidTotal) { amount = it; error = null }
     AccountPicker(t.account, account, state) { account = it }
     DateField(t.date, date, { true }) { date = it; error = null }
@@ -786,25 +796,45 @@ private fun Title(text: String) =
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
 
 @Composable
-private fun AmountField(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
+private fun AmountField(value: String, label: String, secret: Boolean = true, onChange: (String) -> Unit) = SecretField(value, secret) { modifier, dots -> OutlinedTextField(
     value, onChange,
-    modifier = Modifier.fillMaxWidth(),
+    modifier = modifier,
+    visualTransformation = dots,
     label = { Text(label) },
     suffix = { Text(LocalMoney.current.symbol) },
     textStyle = MaterialTheme.typography.headlineSmall,
     singleLine = true,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-)
+) }
+
+/** Con gli importi nascosti si copre ciò che era già registrato, finché non lo si tocca. Quello che si scrive ora resta visibile. */
+@Composable
+private fun SecretField(value: String, secret: Boolean, field: @Composable (Modifier, VisualTransformation) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val saved = rememberSaveable { value }
+    val dots = secret && LocalMoney.current.hidden && !focused && value == saved && value.isNotEmpty()
+    field(Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, if (dots) Dots else VisualTransformation.None)
+}
+
+private val Dots = VisualTransformation { text ->
+    TransformedText(AnnotatedString(MoneyFormat.DOTS), object : OffsetMapping {
+        override fun originalToTransformed(offset: Int) = if (offset == 0) 0 else MoneyFormat.DOTS.length
+        override fun transformedToOriginal(offset: Int) = if (offset == 0) 0 else text.length
+    })
+}
 
 @Composable
-private fun NumberField(value: String, label: String, suffix: String? = null, onChange: (String) -> Unit) = OutlinedTextField(
+private fun NumberField(
+    value: String, label: String, suffix: String? = null, secret: Boolean = false, onChange: (String) -> Unit,
+) = SecretField(value, secret) { modifier, dots -> OutlinedTextField(
     value, onChange,
-    modifier = Modifier.fillMaxWidth(),
+    modifier = modifier,
+    visualTransformation = dots,
     label = { Text(label) },
     suffix = suffix?.let { { Text(it) } },
     singleLine = true,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-)
+) }
 
 @Composable
 private fun TextField(value: String, label: String, hint: String? = null, onChange: (String) -> Unit) = OutlinedTextField(

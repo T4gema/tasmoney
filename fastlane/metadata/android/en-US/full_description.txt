@@ -6,6 +6,7 @@ Tasmoney tells you how much you can spend until payday, and how your net worth i
 * Net worth with ETFs, stocks and bonds, gains and charts
 * Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them
 * App lock with fingerprint, face or phone code
+* An eye button that hides all amounts when someone is next to you
 * CSV export, JSON backup, import from an .xlsx spreadsheet
 * A Tasmanian devil who comments on your spending
 

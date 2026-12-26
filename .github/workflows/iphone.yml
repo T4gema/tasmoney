@@ -1,0 +1,41 @@
+# Builds the unsigned iPhone app and opens it in the simulator with made-up data. Runs only when the "iphone" branch changes.
+name: iPhone
+on:
+  push:
+    branches: [iphone]
+permissions:
+  contents: read
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Unsigned app for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/Budget.xcodeproj -scheme Budget -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build | grep -vE '^    ' | tail -40
+          mkdir -p Payload prova && cp -R build/ios/Build/Products/Release-iphoneos/Budget.app Payload/
+          zip -qry prova/Tasmoney-iPhone-unsigned.ipa Payload && ls -la prova
+      - name: Try it in the simulator
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 1')][-1])")
+          xcrun simctl boot "$SIM"
+          xcodebuild -project iosApp/Budget.xcodeproj -scheme Budget -configuration Debug -destination "id=$SIM" \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build | grep -vE '^    ' | tail -40
+          bash tools/ios-prova.sh "$SIM" build/ios/Build/Products/Debug-iphonesimulator/Budget.app
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: iphone, path: prova, retention-days: 5 }

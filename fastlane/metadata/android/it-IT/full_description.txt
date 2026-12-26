@@ -6,6 +6,7 @@ Tasmoney ti dice quanto puoi spendere fino allo stipendio e come va il tuo patri
 * Patrimonio con ETF, azioni e obbligazioni, guadagni e grafici
 * Pagamenti letti dalle notifiche della banca o dagli screenshot, sul telefono, e registrati solo se confermi
 * Blocco dell'app con impronta, volto o codice
+* Un occhiolino che nasconde tutti gli importi quando c'è qualcuno vicino
 * Esportazione CSV, backup JSON, importazione da un foglio .xlsx
 * Un diavolo della Tasmania che commenta le tue spese
 

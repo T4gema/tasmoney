@@ -89,7 +89,7 @@ object PaymentAlert {
         val register = PendingIntent.getBroadcast(
             context, id, Intent(context, RegisterPayment::class.java).putExtra(RegisterPayment.ID, p.id), PendingIntent.FLAG_IMMUTABLE,
         )
-        val amount = state.money.format(p.amount_cents.absoluteValue)
+        val amount = state.shownMoney.format(p.amount_cents.absoluteValue)
         val shop = p.merchant.ifEmpty { p.source_name }
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_tile)

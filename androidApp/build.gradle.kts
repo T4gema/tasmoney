@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.t4gema.tasmoney"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 13
-        versionName = "0.8.4"
+        versionCode = 14
+        versionName = "0.8.5"
         // I telefoni veri e l'emulatore: il lettore di screenshot pesa circa 7 MB per ciascuna.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

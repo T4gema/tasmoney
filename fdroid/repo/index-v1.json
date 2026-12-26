@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798051575000,
+    "timestamp": 1798301848000,
     "version": 20002,
     "name": "Tasmoney",
     "icon": "icon.png",
@@ -24,34 +24,35 @@
         "Money"
       ],
       "changelog": "https://github.com/T4gema/tasmoney/releases",
-      "suggestedVersionName": "0.8.4",
-      "suggestedVersionCode": "13",
+      "suggestedVersionName": "0.8.5",
+      "suggestedVersionCode": "14",
       "issueTracker": "https://github.com/T4gema/tasmoney/issues",
       "license": "GPL-3.0-only",
       "sourceCode": "https://github.com/T4gema/tasmoney",
       "webSite": "https://t4gema.github.io/tasmoney/",
-      "added": 1798051575000,
+      "added": 1798301848000,
       "packageName": "io.github.t4gema.tasmoney",
-      "lastUpdated": 1798051575000,
+      "lastUpdated": 1798301848000,
       "localized": {
         "en-US": {
-          "description": "Tasmoney tells you how much you can spend until payday, and how your net worth is doing. No account, no ads, no tracking: your data stays on your phone.\n\n* Budget until payday: how much is left and how much per day, with fixed bills set aside\n* \"Can I afford it?\": type a price and see how your daily budget changes\n* Accounts, income, transfers and savings accounts with daily interest\n* Net worth with ETFs, stocks and bonds, gains and charts\n* Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them\n* App lock with fingerprint, face or phone code\n* CSV export, JSON backup, import from an .xlsx spreadsheet\n* A Tasmanian devil who comments on your spending\n\nThe internet is used only to download market prices of instruments listed in Milan, and you can turn this off. The app downloads the same public file for everyone, so the request does not reveal what you own.\n\nIn English and Italian. This is not financial advice.\n",
+          "description": "Tasmoney tells you how much you can spend until payday, and how your net worth is doing. No account, no ads, no tracking: your data stays on your phone.\n\n* Budget until payday: how much is left and how much per day, with fixed bills set aside\n* \"Can I afford it?\": type a price and see how your daily budget changes\n* Accounts, income, transfers and savings accounts with daily interest\n* Net worth with ETFs, stocks and bonds, gains and charts\n* Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them\n* App lock with fingerprint, face or phone code\n* An eye button that hides all amounts when someone is next to you\n* CSV export, JSON backup, import from an .xlsx spreadsheet\n* A Tasmanian devil who comments on your spending\n\nThe internet is used only to download market prices of instruments listed in Milan, and you can turn this off. The app downloads the same public file for everyone, so the request does not reveal what you own.\n\nIn English and Italian. This is not financial advice.\n",
           "icon": "icon_2Ql9goTHndUwldHcOJgN8NR3lipmoj6cf3A0EqNGHyw=.png",
           "name": "Tasmoney",
           "phoneScreenshots": [
             "1.png",
             "2.png",
             "3.png",
-            "4.png"
+            "4.png",
+            "5.png"
           ],
           "summary": "Budget until payday, accounts and net worth, all on your phone",
-          "whatsNew": "* App lock with fingerprint, face or phone code\n* Payments to confirm are behind the envelope, with a counter\n* The + button also imports a screenshot\n* Ready-made categories\n* New charts: net worth change, savings rate, income and spending\n* Expenses in red, settings from every screen\n* Screenshots are now read by Tesseract, which is open source\n"
+          "whatsNew": "- New eye button: hides every amount already entered, in all screens and in the widget. You can still log expenses.\n- Tas covers his eyes with his paws. Tap him: he peeks.\n"
         },
         "it-IT": {
-          "description": "Tasmoney ti dice quanto puoi spendere fino allo stipendio e come va il tuo patrimonio. Niente account, pubblicit\u00e0 o tracciamento: i dati restano sul telefono.\n\n* Budget fino allo stipendio: quanto resta e quanto al giorno, con le spese fisse messe da parte\n* \"Posso permettermelo?\": scrivi un prezzo e vedi come cambia il budget giornaliero\n* Conti, entrate, giroconti e conti deposito con interessi giornalieri\n* Patrimonio con ETF, azioni e obbligazioni, guadagni e grafici\n* Pagamenti letti dalle notifiche della banca o dagli screenshot, sul telefono, e registrati solo se confermi\n* Blocco dell'app con impronta, volto o codice\n* Esportazione CSV, backup JSON, importazione da un foglio .xlsx\n* Un diavolo della Tasmania che commenta le tue spese\n\nInternet serve solo a scaricare i prezzi di borsa degli strumenti quotati a Milano, e puoi disattivarlo. L'app scarica lo stesso file pubblico per tutti: la richiesta non rivela cosa possiedi.\n\nIn italiano e in inglese. Non \u00e8 consulenza finanziaria.\n",
+          "description": "Tasmoney ti dice quanto puoi spendere fino allo stipendio e come va il tuo patrimonio. Niente account, pubblicit\u00e0 o tracciamento: i dati restano sul telefono.\n\n* Budget fino allo stipendio: quanto resta e quanto al giorno, con le spese fisse messe da parte\n* \"Posso permettermelo?\": scrivi un prezzo e vedi come cambia il budget giornaliero\n* Conti, entrate, giroconti e conti deposito con interessi giornalieri\n* Patrimonio con ETF, azioni e obbligazioni, guadagni e grafici\n* Pagamenti letti dalle notifiche della banca o dagli screenshot, sul telefono, e registrati solo se confermi\n* Blocco dell'app con impronta, volto o codice\n* Un occhiolino che nasconde tutti gli importi quando c'\u00e8 qualcuno vicino\n* Esportazione CSV, backup JSON, importazione da un foglio .xlsx\n* Un diavolo della Tasmania che commenta le tue spese\n\nInternet serve solo a scaricare i prezzi di borsa degli strumenti quotati a Milano, e puoi disattivarlo. L'app scarica lo stesso file pubblico per tutti: la richiesta non rivela cosa possiedi.\n\nIn italiano e in inglese. Non \u00e8 consulenza finanziaria.\n",
           "name": "Tasmoney",
           "summary": "Budget fino allo stipendio, conti e patrimonio, tutto sul telefono",
-          "whatsNew": "* Blocco dell'app con impronta, volto o codice\n* I pagamenti da confermare sono nella busta, con un contatore\n* Il pulsante + importa anche uno screenshot\n* Categorie gi\u00e0 pronte\n* Nuovi grafici: variazione del patrimonio, capacit\u00e0 di risparmio, entrate e spese\n* Spese in rosso, impostazioni da ogni schermata\n* Gli screenshot ora li legge Tesseract, che \u00e8 open source\n"
+          "whatsNew": "- Nuovo occhiolino: nasconde tutti gli importi gi\u00e0 inseriti, in ogni schermata e nel widget. Le spese si registrano lo stesso.\n- Tas si copre gli occhi con le zampe. Toccalo: sbircia.\n"
         }
       }
     }
@@ -59,9 +60,9 @@
   "packages": {
     "io.github.t4gema.tasmoney": [
       {
-        "added": 1798051575000,
-        "apkName": "tasmoney-13.apk",
-        "hash": "5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156",
+        "added": 1798301848000,
+        "apkName": "tasmoney-14.apk",
+        "hash": "2917b4e1692bff1009949c8fe3af7c2cb21ea18012f73734a4a6035a783fda30",
         "hashType": "sha256",
         "minSdkVersion": 26,
         "nativecode": [
@@ -96,8 +97,8 @@
             null
           ]
         ],
-        "versionCode": 13,
-        "versionName": "0.8.4"
+        "versionCode": 14,
+        "versionName": "0.8.5"
       }
     ]
   }

@@ -246,8 +246,9 @@ private fun SummaryCard(view: PeriodView, state: BudgetState) {
         }
         if (state.mascot) {
             // Prima un consiglio sui tuoi numeri, se c'è; poi una battuta diversa ogni giorno e a ogni tocco.
-            val jokes = t.lines(view.mood)
-            val lines = listOfNotNull(if (state.planTips) advice(view) else null) + List(jokes.size) { jokes[(it + state.today.day) % jokes.size] }
+            val hidden = state.hideAmounts
+            val jokes = if (hidden) t.hidingLines else t.lines(view.mood)
+            val lines = listOfNotNull(if (state.planTips && !hidden) advice(view) else null) + List(jokes.size) { jokes[(it + state.today.day) % jokes.size] }
             Text(
                 lines[line % lines.size],
                 Modifier.padding(top = 4.dp).fillMaxWidth()
@@ -354,10 +355,10 @@ fun BillsScreen(state: BudgetState) = LazyColumn(
     }
 }
 
-/** Rosso solo se negativo, altrimenti neutro. */
+/** Rosso solo se negativo, altrimenti neutro. Neutro anche quando gli importi sono nascosti. */
 @Composable
 internal fun signed(cents: Long) =
-    if (cents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    if (cents < 0 && !LocalMoney.current.hidden) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
 
 @Composable
 internal fun BigAmount(cents: Long) = Text(

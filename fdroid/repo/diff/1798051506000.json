@@ -1,42 +1,98 @@
 {
   "repo": {
-    "timestamp": 1798051575000
+    "timestamp": 1798301848000
   },
   "packages": {
     "io.github.t4gema.tasmoney": {
       "metadata": {
-        "added": 1798051575000,
-        "lastUpdated": 1798051575000,
+        "added": 1798301848000,
+        "lastUpdated": 1798301848000,
         "screenshots": {
           "phone": {
             "en-US": [
               {
                 "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/1.png",
-                "sha256": "bfe4889df68ed811f8a25021af62b41707f5a74b583b64ddd333bf45b524c1e0",
-                "size": 81505
+                "sha256": "7508442df5ecce038f538ce4e3e737eace27284a2d79974a10480d28d2cb6bf9",
+                "size": 82231
               },
               {
                 "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/2.png",
-                "sha256": "252558ae538d4f46a4fb7c613b6322b1e7b680188cba5ba5183bc7745be20097",
-                "size": 67058
+                "sha256": "580fc69379a06335aef5b19a1f9d423b7cf37cf4f526f3f567000e1cc2f3a760",
+                "size": 70493
               },
               {
                 "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/3.png",
-                "sha256": "01b185c996d663c80a3bb13456698352a9181b378561032b344b9325947b2d2c",
-                "size": 62509
+                "sha256": "8826b2244e27c78c40d5bc2923bdcebeeb75d015b37b031a9b42e94b4c4ab6da",
+                "size": 67785
               },
               {
                 "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/4.png",
-                "sha256": "5efde9444c741cd57a8b20ffb1e52ac0fa05b6066b6ce285a16b145e8ceb0639",
-                "size": 49276
+                "sha256": "dd37b1ccb38e95ea210b8efcc47c3ea7df3ac6e9faab35c9150576a2ba9d1e82",
+                "size": 63230
+              },
+              {
+                "name": "/io.github.t4gema.tasmoney/en-US/phoneScreenshots/5.png",
+                "sha256": "dfe387b0580a9ede3e6fa36058813afe98b3d8930017c06eb4c6a88807d02cb1",
+                "size": 49982
               }
             ]
           }
+        },
+        "description": {
+          "en-US": "Tasmoney tells you how much you can spend until payday, and how your net worth is doing. No account, no ads, no tracking: your data stays on your phone.\n\n* Budget until payday: how much is left and how much per day, with fixed bills set aside\n* \"Can I afford it?\": type a price and see how your daily budget changes\n* Accounts, income, transfers and savings accounts with daily interest\n* Net worth with ETFs, stocks and bonds, gains and charts\n* Payments read from bank notifications or screenshots, on the phone, and logged only when you confirm them\n* App lock with fingerprint, face or phone code\n* An eye button that hides all amounts when someone is next to you\n* CSV export, JSON backup, import from an .xlsx spreadsheet\n* A Tasmanian devil who comments on your spending\n\nThe internet is used only to download market prices of instruments listed in Milan, and you can turn this off. The app downloads the same public file for everyone, so the request does not reveal what you own.\n\nIn English and Italian. This is not financial advice.\n",
+          "it-IT": "Tasmoney ti dice quanto puoi spendere fino allo stipendio e come va il tuo patrimonio. Niente account, pubblicità o tracciamento: i dati restano sul telefono.\n\n* Budget fino allo stipendio: quanto resta e quanto al giorno, con le spese fisse messe da parte\n* \"Posso permettermelo?\": scrivi un prezzo e vedi come cambia il budget giornaliero\n* Conti, entrate, giroconti e conti deposito con interessi giornalieri\n* Patrimonio con ETF, azioni e obbligazioni, guadagni e grafici\n* Pagamenti letti dalle notifiche della banca o dagli screenshot, sul telefono, e registrati solo se confermi\n* Blocco dell'app con impronta, volto o codice\n* Un occhiolino che nasconde tutti gli importi quando c'è qualcuno vicino\n* Esportazione CSV, backup JSON, importazione da un foglio .xlsx\n* Un diavolo della Tasmania che commenta le tue spese\n\nInternet serve solo a scaricare i prezzi di borsa degli strumenti quotati a Milano, e puoi disattivarlo. L'app scarica lo stesso file pubblico per tutti: la richiesta non rivela cosa possiedi.\n\nIn italiano e in inglese. Non è consulenza finanziaria.\n"
         }
       },
       "versions": {
-        "5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156": {
-          "added": 1798051575000
+        "5ec0e782582a98f7d007278405472eb214fd0f9a9c071cbf163f2528827cf156": null,
+        "2917b4e1692bff1009949c8fe3af7c2cb21ea18012f73734a4a6035a783fda30": {
+          "added": 1798301848000,
+          "file": {
+            "name": "/tasmoney-14.apk",
+            "sha256": "2917b4e1692bff1009949c8fe3af7c2cb21ea18012f73734a4a6035a783fda30",
+            "size": 34655933
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a",
+              "armeabi-v7a",
+              "x86_64"
+            ],
+            "versionName": "0.8.5",
+            "versionCode": 14,
+            "usesSdk": {
+              "minSdkVersion": 26,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "3ccca34424e394590d95d76a7920851b93ee307003a0168956c3df2186bd7d8a"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "io.github.t4gema.tasmoney.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              }
+            ]
+          },
+          "antiFeatures": {
+            "NonFreeAssets": {
+              "en-US": "The mascot drawings may be shared unchanged, but not modified.",
+              "it-IT": "I disegni della mascotte si possono condividere, ma non modificare."
+            }
+          }
         }
       }
     }

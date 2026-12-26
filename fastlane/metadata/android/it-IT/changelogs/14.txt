@@ -1,0 +1,2 @@
+- Nuovo occhiolino: nasconde tutti gli importi già inseriti, in ogni schermata e nel widget. Le spese si registrano lo stesso.
+- Tas si copre gli occhi con le zampe. Toccalo: sbircia.

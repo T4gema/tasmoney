@@ -388,7 +388,7 @@ fun HoldingScreen(p: Position, state: BudgetState) {
                 Text(t.value, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BigAmount(p.valueCents)
                 p.quantity?.let {
-                    val units = LocalMoney.current.decimal(it, QUANTITY_DIGITS)
+                    val units = LocalMoney.current.run { secret(decimal(it, QUANTITY_DIGITS)) }
                     Text(
                         if (p.bond) t.ofNominal(units) + " × " + LocalMoney.current.decimal(p.price, PRICE_EXTRA_DIGITS, 2) + "%"
                         else t.units(units) + " × " + price(p.price),
@@ -498,6 +498,7 @@ private fun withPercent(cents: Long, value: Double?) = withSign(cents) + value?.
 /** Verde se cresce, rosso se cala, neutro se è fermo. */
 @Composable
 private fun changeColor(amount: Long) = when {
+    LocalMoney.current.hidden -> MaterialTheme.colorScheme.onSurface
     amount > 0 -> MaterialTheme.colorScheme.tertiary
     amount < 0 -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurface
@@ -506,7 +507,7 @@ private fun changeColor(amount: Long) = when {
 private fun plus(amount: Long) = if (amount > 0) "+" else ""
 
 @Composable
-private fun withSign(cents: Long) = plus(cents) + money(cents)
+private fun withSign(cents: Long) = (if (LocalMoney.current.hidden) "" else plus(cents)) + money(cents)
 
 @Composable
 private fun percent(bp: Double) = LocalMoney.current.percent(bp.roundToLong())
@@ -514,6 +515,6 @@ private fun percent(bp: Double) = LocalMoney.current.percent(bp.roundToLong())
 @Composable
 private fun price(price: Long): String {
     val m = LocalMoney.current
-    val number = m.decimal(price, m.decimals + PRICE_EXTRA_DIGITS, m.decimals)
+    val number = m.secret(m.decimal(price, m.decimals + PRICE_EXTRA_DIGITS, m.decimals))
     return if (m.symbolFirst) "${m.symbol}$number" else "$number\u00A0${m.symbol}"
 }

@@ -93,6 +93,16 @@ class Strings(private val language: Language) {
         )
     }
 
+    /** Con gli importi nascosti: Tas si copre gli occhi. */
+    val hidingLines = listOf(
+        s("Paws over my eyes. Your secret is safe.", "Zampe sugli occhi: il tuo segreto è al sicuro."),
+        s("I'm not looking either. Well, almost.", "Non guardo nemmeno io. Be', quasi."),
+        s("Nosy people around? Nothing to see here.", "Curiosi in giro? Qui non si vede niente."),
+    )
+    val hideAmounts = s("Hide amounts", "Nascondi gli importi")
+    val showAmounts = s("Show amounts", "Mostra gli importi")
+    val coveringEyes = s(", paws over the eyes", ", con le zampe sugli occhi")
+
     fun mascotDescription(mood: Mood) = s("Tasmanian devil, ", "Diavolo della Tasmania, ") + when (mood) {
         Mood.Calm -> s("calm", "tranquillo")
         Mood.Alert -> s("alert", "attento")

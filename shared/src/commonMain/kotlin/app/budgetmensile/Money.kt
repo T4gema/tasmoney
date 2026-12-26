@@ -13,6 +13,8 @@ data class MoneyFormat(
     val decimal: Char = ',',
     val group: Char = '.',
     val symbolFirst: Boolean = false,
+    /** Al posto delle cifre, puntini sempre uguali: né l'importo né quanto è grande o se è negativo. */
+    val hidden: Boolean = false,
 ) {
     private val scale: Long = scaleOf(decimals)
 
@@ -21,14 +23,17 @@ data class MoneyFormat(
     /** Per lo schermo, con simbolo e separatore delle migliaia. */
     fun format(cents: Long): String {
         val whole = (cents.absoluteValue / scale).toString().reversed().chunked(3).joinToString(group.toString()).reversed()
-        val number = whole + fraction(cents)
-        val sign = if (cents < 0) "−" else ""
+        val number = secret(whole + fraction(cents))
+        val sign = if (cents < 0 && !hidden) "−" else ""
         return when {
             !symbolFirst -> "$sign$number\u00A0$symbol"
             symbol.last().isLetter() -> "$sign$symbol\u00A0$number"
             else -> "$sign$symbol$number"
         }
     }
+
+    /** Un numero che farebbe capire l'importo, come le quote possedute. */
+    fun secret(text: String): String = if (hidden) DOTS else text
 
     /** Solo il numero, per i campi di testo e il CSV: "-1234,56". */
     fun plain(cents: Long): String =
@@ -65,6 +70,10 @@ data class MoneyFormat(
 
     /** Da centesimi di punto percentuale: "84,7%". */
     fun percent(bp: Long): String = decimal((bp / 10.0).roundToLong(), 1) + "%"
+
+    companion object {
+        const val DOTS = "••••"
+    }
 
     private fun fraction(cents: Long) =
         if (decimals == 0) "" else decimal + (cents.absoluteValue % scale).toString().padStart(decimals, '0')

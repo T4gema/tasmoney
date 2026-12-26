@@ -55,4 +55,12 @@ class MoneyAndMoodTest {
         assertEquals(Mood.Worried, mood(16, 30_001))
         assertEquals(Mood.Asleep, mood(31, 0))
     }
+
+    @Test fun hiddenAmountsSayNothing() {
+        val euro = MoneyFormat("€", hidden = true)
+        assertEquals("••••\u00A0€", euro.format(5))
+        assertEquals(euro.format(5), euro.format(-123_456_789))
+        assertEquals("$••••", MoneyFormat("$", 2, '.', ',', symbolFirst = true, hidden = true).format(-100))
+        assertEquals("1234,56", euro.plain(123_456))
+    }
 }

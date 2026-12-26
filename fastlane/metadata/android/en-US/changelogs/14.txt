@@ -1,0 +1,2 @@
+- New eye button: hides every amount already entered, in all screens and in the widget. You can still log expenses.
+- Tas covers his eyes with his paws. Tap him: he peeks.

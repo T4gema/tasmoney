@@ -181,6 +181,11 @@ class BudgetState(
         private set
     var money by mutableStateOf(platform.money(currency))
         private set
+    /** L'occhio chiuso: gli importi già inseriti diventano puntini, anche nel widget e alla prossima apertura. */
+    var hideAmounts by mutableStateOf(false)
+        private set
+    /** Per mostrare gli importi. [money] resta quello vero, per leggerli e scriverli nei campi. */
+    val shownMoney: MoneyFormat get() = if (hideAmounts) money.copy(hidden = true) else money
     var today by mutableStateOf(todayProvider())
         private set
     var open by mutableStateOf<PeriodView?>(null)
@@ -279,6 +284,13 @@ class BudgetState(
         refresh()
     }
 
+    /** Non passa da [save], che chiuderebbe il foglio in cui si sta scrivendo. */
+    fun toggleAmounts() {
+        repo.setAppearance("hide_amounts", if (hideAmounts) "off" else "on")
+        refresh()
+        platform.onDataChanged()
+    }
+
     fun unlock() {
         locked = false
     }
@@ -334,6 +346,7 @@ class BudgetState(
         autoQuotes = repo.autoQuotes
         quotesOnlyOnWifi = repo.quotesOnlyOnWifi
         planTips = repo.appearance("plan_tips") != "off"
+        hideAmounts = repo.appearance("hide_amounts") == "on"
         appLock = repo.appearance("app_lock") == "on"
         // Tolto il blocco schermo dal telefono, non resterebbe modo di entrare.
         if (!canLock) locked = false

@@ -51,7 +51,7 @@ fun BudgetState.entry(m: Movement, accountId: Long? = null) = Entry(
 /** Nel conto conta lo strumento, nello strumento contano quote e conto. */
 fun BudgetState.entry(x: Trade, inAccount: Boolean): Entry {
     val kind = if (x.amount_cents > 0) strings.buy else strings.sell
-    val quantity = x.quantity?.let { strings.units(money.decimal(it.absoluteValue, QUANTITY_DIGITS)) }
+    val quantity = x.quantity?.let { strings.units(shownMoney.secret(money.decimal(it.absoluteValue, QUANTITY_DIGITS))) }
     return Entry(
         "t${x.id}", x.date, x.created_at,
         title = if (inAccount) positions.find { it.id == x.holding_id }?.name.orEmpty() else kind,
