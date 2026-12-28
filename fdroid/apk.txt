@@ -1,1 +1,1 @@
-tasmoney-14.apk v0.8.5 Tasmoney-android.apk 2917b4e1692bff1009949c8fe3af7c2cb21ea18012f73734a4a6035a783fda30
+tasmoney-15.apk v0.8.6 Tasmoney-android.apk 51a94b386ba43b3b2484a1a4ce015fde05337fb61cbdd7da5126ef34d55bf960

@@ -308,6 +308,155 @@ class Strings(private val language: Language) {
     )
     val goOn = s("Continue", "Continua")
     val knownApps = s("Apps that sent payments", "App che hanno inviato pagamenti")
+    val paymentApps = s("Payment apps", "App dei pagamenti")
+    fun newApps(count: Int) = if (count == 1) s("1 new app", "1 nuova app") else s("$count new apps", "$count nuove app")
+    fun appsRead(on: Int, all: Int) = s("$on of $all on", "Attive: $on su $all")
+    val noApps = s("None yet", "Ancora nessuna")
+    val appsHint = s("Turn an app off to stop reading its payments.", "Spegni un'app per non leggere più i suoi pagamenti.")
+    val noAppsHint = s(
+        "When a bank or a wallet notifies you of a payment, it shows up here.",
+        "Quando una banca o un wallet ti avvisa di un pagamento, lo trovi qui.",
+    )
+
+    val statement = s("Bank statement", "Estratto conto")
+    val importStatement = s("Read a bank statement", "Leggi l'estratto conto")
+    val importStatementHint = s(
+        "The CSV or .xlsx list of payments from your bank: I'll find the ones missing here",
+        "I movimenti della banca in CSV o .xlsx: trovo quelli che qui mancano",
+    )
+    val missingExpenses = s("Something missing?", "Manca qualcosa?")
+    val statementUnreadable = s(
+        "I can't read this file. Download it from your bank as CSV or Excel (.xlsx). Open an old .xls and save it as .xlsx.",
+        "Non so leggere questo file. Scaricalo dalla banca in CSV o Excel (.xlsx). Un vecchio .xls va aperto e salvato come .xlsx.",
+    )
+    val statementEmpty = s(
+        "I found no payments in this file: it needs a column with the date and one with the amount",
+        "Non ho trovato movimenti in questo file: servono una colonna con la data e una con l'importo",
+    )
+    fun statementRead(count: Int, from: LocalDate, to: LocalDate) =
+        s("Read: $count, from ${full(from)} to ${full(to)}. The file is not kept.", "Letti: $count, dal ${full(from)} al ${full(to)}. Il file non viene conservato.")
+    fun statementMissing(count: Int) = when (count) {
+        0 -> s("Nothing is missing", "Non manca niente")
+        1 -> s("1 is missing", "Ne manca 1")
+        else -> s("$count are missing", "Ne mancano $count")
+    }
+    fun statementSpent(count: Int, amount: String) = s("Expenses: $count, $amount", "Spese: $count, $amount")
+    fun statementReceived(count: Int, amount: String) = s("Income: $count, $amount", "Entrate: $count, $amount")
+    fun statementKnown(count: Int) = s("Already in the app: $count", "Già nell'app: $count")
+    fun statementOld(count: Int) = s("Outside your periods, skipped: $count", "Fuori dai tuoi periodi, saltati: $count")
+    fun statementSkipped(count: Int) = s("Cancelled or in another currency, skipped: $count", "Annullati o in un'altra valuta, saltati: $count")
+    fun andMore(count: Int) = s("And $count more", "E altri $count")
+    val swapSigns = s("Swap income and expenses", "Scambia entrate e spese")
+    val statementNext = s(
+        "They go in the envelope with the payments to confirm: nothing is logged on its own.",
+        "Finiscono nella busta dei pagamenti da confermare: nulla si registra da solo.",
+    )
+    fun toEnvelope(count: Int) = s("Put in the envelope ($count)", "Metti nella busta ($count)")
+    fun statementDone(count: Int) = if (count == 1) s("1 payment to confirm", "1 pagamento da confermare") else s("$count payments to confirm", "$count pagamenti da confermare")
+    val checkBalance = s("Check the balance", "Controlla il saldo")
+    val checkBalanceHint = s(
+        "Write the balance you see in your bank's app: I'll tell you if something is missing.",
+        "Scrivi il saldo che vedi nell'app della banca: ti dico se manca qualcosa.",
+    )
+    val balanceInBank = s("Balance at the bank", "Saldo in banca")
+    fun balanceInApp(amount: String) = s("In the app: $amount", "Nell'app: $amount")
+    fun balanceWaiting(count: Int) = if (count == 1) s(
+        "There is 1 payment to confirm: look at it first.", "C'è 1 pagamento da confermare: guardalo prima.",
+    ) else s("There are $count payments to confirm: look at them first.", "Ci sono $count pagamenti da confermare: guardali prima.")
+    val balanceRight = s("It all adds up!", "Torna tutto!")
+    fun missingSpent(amount: String) = s("$amount of expenses are missing", "Mancano $amount di spese")
+    fun missingReceived(amount: String) = s("There is $amount more than expected", "Ci sono $amount in più del previsto")
+    val findInStatement = s("Find it in a bank statement", "Cercale nell'estratto conto")
+    val logAsExpense = s("Log it as an expense", "Registra come spesa")
+    val logAsIncome = s("Log it as income", "Registra come entrata")
+    val onlyCorrect = s("Just correct the balance", "Correggi solo il saldo")
+
+    val guide = s("Guide", "Guida")
+    val guideHint = s("How Tasmoney works, step by step", "Come funziona Tasmoney, passo passo")
+    val skip = s("Skip", "Salta")
+    val close = s("Close", "Chiudi")
+    val next = s("Next", "Avanti")
+    val done = s("Done", "Fatto")
+    fun guideStep(page: Int, of: Int) = s("Step $page of $of", "Passo $page di $of")
+    val example = s("Try it: these amounts are made up", "Prova: questi importi sono inventati")
+    val startAgain = s("Start again", "Ricomincia")
+    val guideHello = s("Hi, I'm Tas!", "Ciao, sono Tas!")
+    val guideHelloPlain = s("Welcome to Tasmoney", "Benvenuto in Tasmoney")
+    val guideHelloText = s(
+        "I'll show you Tasmoney in a minute. You can touch everything: nothing you do here is saved, except the switches.",
+        "Ti mostro Tasmoney in un minuto. Puoi toccare tutto: qui non si salva niente, tranne gli interruttori.",
+    )
+    val guidePoke = s("Tap me!", "Toccami!")
+    val guideBudget = s("How much is left until payday", "Quanto ti resta fino allo stipendio")
+    val guideBudgetText = s(
+        "Tell me your budget and when you get paid. For every expense I work out what is left and how much you can spend a day.",
+        "Dimmi il budget e quando arriva lo stipendio. A ogni spesa calcolo quanto resta e quanto puoi spendere al giorno.",
+    )
+    val guideCoffee = s("Coffee", "Caffè")
+    val guideGroceries = s("Groceries", "Spesa")
+    val guidePhone = s("Phone", "Telefono")
+    val guidePlan = s("What is 50/30/20 for?", "50/30/20: a cosa serve?")
+    val guidePlanText = s(
+        "It's a simple way to split your pay: half for needs, 30% for wants, 20% to set aside. Pick a salary:",
+        "È un modo semplice per dividere lo stipendio: metà per le necessità, il 30% per gli sfizi, il 20% da mettere da parte. Scegli uno stipendio:",
+    )
+    val guideSavingsHint = s("Emergency fund, investments", "Fondo emergenze, investimenti")
+    val letsGo = s("Let's go", "Iniziamo")
+    val guidePlanWhy = s(
+        "It shows whether rent and bills weigh too much, and how much you could save. It's only an idea: it blocks no expense and " +
+            "doesn't change what you have left. You can change the percentages, or turn it off now or later in Settings.",
+        "Ti fa capire se affitto e bollette pesano troppo e quanto potresti risparmiare. È solo un'idea: non blocca le spese e non " +
+            "cambia quanto ti resta. Puoi cambiare le percentuali, o spegnerlo adesso o più avanti nelle Impostazioni.",
+    )
+    val guidePayments = s("Payments almost log themselves", "I pagamenti quasi si segnano da soli")
+    val guidePaymentsText = s(
+        "When your bank or wallet notifies you of a payment, I put it in the envelope at the top left. You decide: nothing is logged until you confirm.",
+        "Quando la banca o il wallet ti avvisa di un pagamento, lo metto nella busta in alto a sinistra. Decidi tu: nulla si registra finché non confermi.",
+    )
+    val guideScreenshotsText = s(
+        "Take a screenshot of your bank's list of payments and open it from the + Expense button: I put them in the envelope at the top left. " +
+            "Nothing is logged until you confirm.",
+        "Fai uno screenshot dei movimenti della banca e aprilo dal pulsante + Spesa: li metto nella busta in alto a sinistra. " +
+            "Nulla si registra finché non confermi.",
+    )
+    val guideNoNotice = s(
+        "No notification? Use + Expense: type it in, or open a screenshot of your bank's list of payments.",
+        "Non è arrivata la notifica? Usa + Spesa: scrivila tu, o apri uno screenshot dei movimenti della banca.",
+    )
+    val guideShop = s("Corner Café", "Bar all'angolo")
+    val guideLogged = s("Logged among your expenses", "Registrata tra le spese")
+    val guideDiscarded = s("Discarded. You can always get it back", "Scartata. Puoi sempre riprenderla")
+    val guideReading = s("Reading is on", "La lettura è attiva")
+    val guideAccounts = s("Accounts and net worth", "Conti e patrimonio")
+    val guideAccountsText = s(
+        "Add your accounts, savings and investments. Moving money between them is a transfer, not an expense: the total stays the same.",
+        "Aggiungi conti, risparmi e investimenti. Spostare soldi dall'uno all'altro è un giroconto, non una spesa: il totale non cambia.",
+    )
+    val guideCurrent = s("Current account", "Conto corrente")
+    val guideSavings = s("Savings", "Risparmi")
+    val guideTotal = s("Net worth", "Patrimonio")
+    fun guideMove(amount: String) = s("Move $amount to savings", "Sposta $amount nei risparmi")
+    val guideMissing = s("And if something slips through?", "E se qualcosa sfugge?")
+    val guideMissingText = s(
+        "Banks don't always notify you. Every now and then, open an account: with the balance I know if something is missing, with the bank statement I find out what.",
+        "Non sempre la banca avvisa. Ogni tanto apri un conto: con il saldo capisco se manca qualcosa, con l'estratto conto trovo che cosa.",
+    )
+    val guideInApp = s("Balance in the app", "Saldo nell'app")
+    val guideFound = s("Found: it goes in the envelope", "Trovata: finisce nella busta")
+    val guideGym = s("Gym", "Palestra")
+    val guideStatementHow = s(
+        "Download the bank statement from your bank as CSV or Excel (.xlsx). It's read on the phone and not kept.",
+        "L'estratto conto si scarica dalla banca in CSV o Excel (.xlsx). Si legge sul telefono e non si conserva.",
+    )
+    val guidePrivacy = s("Yours alone", "Solo per i tuoi occhi")
+    val guidePrivacyText = s(
+        "Your data stays on this phone. The eye at the top hides the amounts when someone is close by: try it.",
+        "I tuoi dati restano su questo telefono. L'occhio in alto nasconde gli importi quando hai qualcuno vicino: provalo.",
+    )
+    val guideEnd = s(
+        "No one keeps a copy for you: save a backup now and then from Settings. You'll find this guide there too.",
+        "Nessuno ne tiene una copia al posto tuo: ogni tanto salva un backup dalle Impostazioni. Lì ritrovi anche questa guida.",
+    )
 
     fun kind(kind: Kind) = when (kind) {
         Kind.Groceries -> s("Groceries", "Alimentari")

@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     }
     private val backupSource = registerForActivityResult(OpenDocument()) { uri -> read(uri) }
     private val sheetSource = registerForActivityResult(OpenDocument()) { uri -> readSheet(uri) }
+    private val statementSource = registerForActivityResult(OpenDocument()) { uri -> readStatement(uri) }
     private val screenshotSource = registerForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) lifecycleScope.launch { readScreenshot(applicationContext, uri, state) }
     }
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
             },
             // Alcuni gestori di file non riconoscono il tipo .xlsx: si accetta tutto e si controlla il contenuto.
             openSheet = { sheetSource.launch(arrayOf("*/*")) },
+            openStatement = { statementSource.launch(arrayOf("*/*")) },
             authenticate = { reason, onSuccess ->
                 onUnlocked = onSuccess
                 authenticate(reason, { asking = true; olderLock.launch(it) }, onSuccess)
@@ -97,7 +99,7 @@ class MainActivity : ComponentActivity() {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
-            LaunchedEffect(state.appLock) { hideFromRecents(state.appLock) }
+            LaunchedEffect(state.lockActive) { hideFromRecents(state.lockActive) }
             BudgetTheme(dark, state.look) { App(state, files) }
         }
     }
@@ -204,6 +206,31 @@ class MainActivity : ComponentActivity() {
                 state.readSheet(sheets)
             } catch (_: IOException) {
                 state.message = state.strings.sheetEmpty
+            } catch (_: SecurityException) {
+                state.message = state.strings.readFailed
+            }
+        }
+    }
+
+    private fun readStatement(uri: Uri?) {
+        if (uri == null) return
+        lifecycleScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    (contentResolver.openInputStream(uri) ?: throw IOException()).use { it.readLimited(MAX_BACKUP_BYTES) }
+                }
+                val tables = withContext(Dispatchers.Default) {
+                    try {
+                        if (isZip(bytes)) readXlsx(bytes.inputStream()) else listOf(readCsv(bytes))
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: UnreadableFile) {
+                        null
+                    }
+                }
+                state.readStatement(tables)
+            } catch (_: IOException) {
+                state.message = state.strings.readFailed
             } catch (_: SecurityException) {
                 state.message = state.strings.readFailed
             }

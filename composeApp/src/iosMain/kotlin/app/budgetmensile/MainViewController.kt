@@ -53,7 +53,7 @@ fun MainViewController(): UIViewController {
                 on(UIApplicationDidEnterBackgroundNotification) {
                     state.left()
                     val window = controller.view.window
-                    if (state.appLock && window != null && cover == null) {
+                    if (state.lockActive && window != null && cover == null) {
                         cover = UIView(window.bounds).apply { backgroundColor = UIColor.systemBackgroundColor }.also(window::addSubview)
                     }
                 },

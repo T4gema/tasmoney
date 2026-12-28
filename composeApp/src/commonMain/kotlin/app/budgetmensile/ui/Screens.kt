@@ -370,7 +370,7 @@ internal fun BigAmount(cents: Long) = Text(
 )
 
 @Composable
-private fun BudgetBar(s: Summary) = LinearProgressIndicator(
+internal fun BudgetBar(s: Summary) = LinearProgressIndicator(
     progress = {
         if (s.budgetCents == 0L) (if (s.spentCents > 0) 1f else 0f)
         else (s.spentCents.toFloat() / s.budgetCents).coerceIn(0f, 1f)

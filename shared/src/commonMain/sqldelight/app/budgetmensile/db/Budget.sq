@@ -563,6 +563,9 @@ WHERE dismissed = 1 AND blocked = 0 ORDER BY date DESC, posted_at DESC, detected
 detectedLike:
 SELECT * FROM detected WHERE posted_at >= :after AND posted_at <= :before AND amount_cents IN (:cents, -:cents);
 
+fingerprintsOf:
+SELECT fingerprint FROM detected WHERE source_id = ?;
+
 insertDetected:
 INSERT INTO detected(source_id, amount_cents, merchant, date, posted_at, fingerprint) VALUES (?, ?, ?, ?, ?, ?);
 

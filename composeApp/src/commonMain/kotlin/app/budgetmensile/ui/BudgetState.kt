@@ -27,6 +27,8 @@ import app.budgetmensile.SheetData
 import app.budgetmensile.SheetResult
 import app.budgetmensile.Summary
 import app.budgetmensile.TextBox
+import app.budgetmensile.Statement
+import app.budgetmensile.StatementCheck
 import app.budgetmensile.addPillar
 import app.budgetmensile.alreadyRecorded
 import app.budgetmensile.applyQuotes
@@ -44,11 +46,13 @@ import app.budgetmensile.db.Pending
 import app.budgetmensile.db.Period
 import app.budgetmensile.db.Source
 import app.budgetmensile.db.Trade
+import app.budgetmensile.compare
 import app.budgetmensile.detect
 import app.budgetmensile.finish
 import app.budgetmensile.guessKind
 import app.budgetmensile.importScreenshot
 import app.budgetmensile.importSheet
+import app.budgetmensile.importStatement
 import app.budgetmensile.isTransfer
 import app.budgetmensile.liveRequests
 import app.budgetmensile.moodOf
@@ -60,6 +64,7 @@ import app.budgetmensile.quoteHistory
 import app.budgetmensile.quoteRequests
 import app.budgetmensile.quotesOnlyOnWifi
 import app.budgetmensile.readSheets
+import app.budgetmensile.readStatement
 import app.budgetmensile.recordMonth
 import app.budgetmensile.setNeed
 import app.budgetmensile.setSourceAccount
@@ -139,13 +144,14 @@ sealed interface Screen {
     data object Expenses : Screen
     data object Inbox : Screen
     data object Settings : Screen
+    data object PaymentApps : Screen
 }
 
 sealed interface Sheet {
     data object NewPeriod : Sheet
     data object EditPeriod : Sheet
     /** [from] è il pagamento rilevato da confermare, se c'è. */
-    data class NewExpense(val amount: String = "", val from: Pending? = null) : Sheet
+    data class NewExpense(val amount: String = "", val from: Pending? = null, val account: Long? = null) : Sheet
     data object EditPlan : Sheet
     data object SortExpenses : Sheet
     data class EditExpense(val expense: Expense) : Sheet
@@ -154,7 +160,7 @@ sealed interface Sheet {
     data object Afford : Sheet
     data class NewAccount(val pillarId: Long? = null) : Sheet
     data class EditAccount(val account: AccountBalance) : Sheet
-    data class NewIncome(val date: LocalDate? = null, val salary: Boolean = false, val from: Pending? = null) : Sheet
+    data class NewIncome(val date: LocalDate? = null, val salary: Boolean = false, val from: Pending? = null, val amount: String = "", val account: Long? = null) : Sheet
     /** [from] è il conto di partenza, se si sa già. */
     data class NewTransfer(val from: Long? = null) : Sheet
     /** Entrata o giroconto, secondo il movimento. */
@@ -166,6 +172,9 @@ sealed interface Sheet {
     data class NewTrade(val position: Position, val sell: Boolean) : Sheet
     data class EditTrade(val trade: Trade) : Sheet
     data object Prices : Sheet
+    /** I movimenti letti dal file della banca, prima di confrontarli. */
+    data class ReadStatement(val statement: Statement) : Sheet
+    data class CheckBalance(val accountId: Long) : Sheet
 }
 
 /** Stato dell'interfaccia. Vive quanto il processo, quindi sopravvive alla rotazione dello schermo. */
@@ -217,6 +226,9 @@ class BudgetState(
         private set
     var sources by mutableStateOf<List<Source>>(emptyList())
         private set
+    /** Rilevate da quando si è guardato l'elenco l'ultima volta. */
+    var newSources by mutableStateOf<Set<String>>(emptySet())
+        private set
     var readsNotifications by mutableStateOf(false)
         private set
     /** Attiva nell'app, ma manca ancora il permesso di Android. */
@@ -255,10 +267,18 @@ class BudgetState(
     var sheet by mutableStateOf<Sheet?>(null)
     /** Il menu del pulsante "Spesa" è aperto. */
     var adding by mutableStateOf(false)
-    val canGoBack get() = !locked && (adding || screen != Screen.Home)
+    /** La pagina della guida, o null se è chiusa. */
+    var guidePage by mutableStateOf<Int?>(null)
+    /** Falso solo in un'app appena installata. */
+    var guideDone by mutableStateOf(true)
+        private set
+    val canGoBack: Boolean
+        get() = !locked && (guidePage?.let { it > 0 || guideDone } ?: (adding || screen != Screen.Home))
     /** Chiede impronta, volto o codice del telefono all'apertura. */
     var appLock by mutableStateOf(false)
         private set
+    /** Scelto e possibile: senza un blocco schermo del telefono non c'è nulla da chiedere. */
+    val lockActive get() = appLock && canLock
     var locked by mutableStateOf(false)
         private set
     val canLock get() = platform.canLock
@@ -275,8 +295,32 @@ class BudgetState(
     val canAddWidget get() = platform.canAddWidget
 
     init {
+        repo.prepareDefaults()
         refresh()
-        locked = appLock && canLock
+        if (!guideDone) guidePage = 0
+        // La prima volta non c'è ancora nulla da proteggere, e la guida deve prima spiegarlo.
+        locked = lockActive && guideDone
+    }
+
+    fun endGuide() {
+        val first = !guideDone
+        repo.setAppearance("guide", "done")
+        guidePage = null
+        refresh()
+        if (first && open == null) sheet = Sheet.NewPeriod
+    }
+
+    fun skipGuide() {
+        repo.setAppearance("guide", "done")
+        guidePage = null
+        refresh()
+    }
+
+    /** Apre l'elenco delle app: da qui in poi non sono più nuove. */
+    fun openPaymentApps() {
+        repo.seenSources += sources.map { it.id }
+        screen = Screen.PaymentApps
+        newSources = emptySet()
     }
 
     fun enableLock(on: Boolean) {
@@ -306,12 +350,13 @@ class BudgetState(
         leftAt = null
         returns++
         // Un tempo negativo è l'orologio spostato indietro.
-        if (appLock && canLock && (away >= LOCK_AFTER || away.isNegative())) locked = true
+        if (lockActive && guideDone && (away >= LOCK_AFTER || away.isNegative())) locked = true
     }
 
     /** Impostazioni e pagamenti si aprono da ovunque, e tornando indietro si è dove si era. */
     fun visit(target: Screen) {
-        if (screen != Screen.Settings && screen != Screen.Inbox) before = screen
+        if (guideDone) guidePage = null
+        if (screen != Screen.Settings && screen != Screen.Inbox && screen != Screen.PaymentApps) before = screen
         screen = target
     }
 
@@ -335,6 +380,8 @@ class BudgetState(
         pending = repo.pending()
         discarded = repo.discarded()
         sources = repo.sources()
+        newSources = sources.map { it.id }.toSet() - repo.seenSources
+        guideDone = repo.appearance("guide") == "done"
         readsNotifications = repo.readNotifications && platform.readsNotifications
         canOfferNotifications = canReadNotifications && repo.readNotifications && !platform.readsNotifications
         look = Look.entries.find { it.name == repo.appearance("look") } ?: Look.Paper
@@ -347,12 +394,16 @@ class BudgetState(
         quotesOnlyOnWifi = repo.quotesOnlyOnWifi
         planTips = repo.appearance("plan_tips") != "off"
         hideAmounts = repo.appearance("hide_amounts") == "on"
-        appLock = repo.appearance("app_lock") == "on"
+        appLock = repo.appearance("app_lock") != "off"
         // Tolto il blocco schermo dal telefono, non resterebbe modo di entrare.
         if (!canLock) locked = false
     }
 
     fun back() {
+        guidePage?.let {
+            guidePage = if (it > 0) it - 1 else null
+            return
+        }
         if (adding) {
             adding = false
             return
@@ -361,6 +412,7 @@ class BudgetState(
             is Screen.Detail -> Screen.History
             is Screen.Account -> Screen.Accounts
             is Screen.Holding, Screen.Charts -> Screen.Worth
+            Screen.PaymentApps -> Screen.Settings
             Screen.Settings, Screen.Inbox -> before
             else -> Screen.Home
         }
@@ -369,6 +421,7 @@ class BudgetState(
     /** Dal widget o dal pulsante rapido. Senza un periodo aperto mostra la schermata iniziale. */
     fun startExpense() {
         adding = false
+        if (guideDone) guidePage = null
         screen = Screen.Home
         sheet = if (open != null) Sheet.NewExpense() else null
     }
@@ -440,7 +493,20 @@ class BudgetState(
     /** Solo le spese senza dubbi: entrate e possibili doppioni si guardano uno per uno. */
     fun certain(): List<Pending> = pending.filter { it.amount_cents > 0 && !maybeDuplicate(it) }
 
-    fun registerAll() = certain().forEach { register(it) }
+    fun registerAll() {
+        val all = certain()
+        // In un colpo solo: un estratto conto può averne centinaia. Se una viene rifiutata, si va una per una.
+        val refused = save {
+            all.forEach { p ->
+                val account = accountOf(p)
+                // Quella dell'app, che sa anche indovinare: il repository ricorda soltanto.
+                val category = this@BudgetState.categoryFor(p.merchant)
+                addExpense(p.amount_cents, p.date, p.merchant, category, account, suggestNeed(p.merchant, category))
+                finish(p, account)
+            }
+        }
+        if (refused != null) all.forEach { register(it) }
+    }
 
     fun dismiss(p: Pending) {
         save { this.discard(p) }
@@ -632,6 +698,36 @@ class BudgetState(
         pendingSheet = null
         message = save { this@BudgetState.importSheet(data, preview = false) }?.let(strings::problem) ?: strings.sheetDone(result.expenses)
         screen = Screen.Home
+    }
+
+    /** Il conto da cui si è scelto di leggere l'estratto conto. */
+    var statementAccount: Long? = null
+
+    /** [tables] è null se il file non è né un CSV né un foglio .xlsx. */
+    fun readStatement(tables: List<Table>?) {
+        val statement = tables?.let { readStatement(it, money, currency, today) }
+        when {
+            statement == null -> message = strings.statementUnreadable
+            statement.rows.isEmpty() -> message = strings.statementEmpty
+            else -> sheet = Sheet.ReadStatement(statement)
+        }
+    }
+
+    fun check(statement: Statement, account: Long?): StatementCheck = repo.compare(statement, account, today)
+
+    fun importStatement(statement: Statement, account: Long?) {
+        var found = 0
+        save { found = importStatement(statement, account, strings.statement, today).fresh.size }?.let {
+            message = strings.problem(it)
+            return
+        }
+        message = strings.statementDone(found)
+        if (found > 0) visit(Screen.Inbox)
+    }
+
+    /** Il saldo vero diventa il nuovo punto di partenza, senza registrare spese. */
+    fun correctBalance(account: AccountBalance, cents: Long): Problem? = save {
+        updateAccount(account.id, account.name, cents, today, account.pillarId, account.interest?.rateBp, account.interest?.taxBp ?: 0)
     }
 
     fun undoImport() {

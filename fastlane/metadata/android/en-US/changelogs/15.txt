@@ -1,0 +1,4 @@
+- Payments without a notification: in each account you can check the balance and read your bank statement (CSV or .xlsx). The app finds what is missing, you confirm.
+- New interactive guide on first launch, which you can see again from Settings. It also explains what 50/30/20 is for and how to turn it off.
+- Apps that send payments now have their own page, with a badge when a new one shows up.
+- On new installs the app lock starts on: you can turn it off in Settings.

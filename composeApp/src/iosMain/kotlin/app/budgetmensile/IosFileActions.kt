@@ -78,6 +78,21 @@ class IosFileActions(
                 }
             }
         },
+        openStatement = {
+            open { data ->
+                if (data.length.toLong() > MAX_BACKUP_BYTES) state.message = state.strings.readFailed
+                else scope.launch {
+                    val tables = withContext(Dispatchers.Default) {
+                        try {
+                            data.toByteArray().let { if (isZip(it)) readXlsx(it) else listOf(readCsv(it)) }
+                        } catch (_: UnreadableFile) {
+                            null
+                        }
+                    }
+                    state.readStatement(tables)
+                }
+            }
+        },
         pickScreenshot = ::pickScreenshot,
         authenticate = { reason, onSuccess ->
             // Face ID, Touch ID o il codice: l'app sa solo se è andata bene.

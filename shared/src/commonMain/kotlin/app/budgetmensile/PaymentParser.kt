@@ -110,6 +110,15 @@ class PaymentParser(private val money: MoneyFormat, currency: String) {
         return ((whole.ifEmpty { "0" }).toLong() * scale + decimals.padEnd(money.decimals, '0').ifEmpty { "0" }.toLong()).takeIf { it > 0 }
     }
 
+    /** Un importo di una tabella, con il segno: "-1.234,56", "12,50-", "(12.50)". Null se non è un numero. */
+    internal fun signed(text: String): Long? {
+        val s = text.replace(Regex("\\s?(?:$sign)\\s?", RegexOption.IGNORE_CASE), "").trim()
+        // Solo cifre, separatori e segno: una data o un codice non è un importo.
+        if (s.any { !it.isDigit() && !it.isWhitespace() && it !in "+-−–().,'’" }) return null
+        val cents = cents(s.trim('+', '-', '−', '–', '(', ')', ' ', '\u00A0')) ?: return null
+        return if (s.first() in "-−–(" || s.last() in "-−–") -cents else cents
+    }
+
     /** Null se la notifica non racconta un pagamento avvenuto. */
     fun notification(title: String, text: String, app: String = ""): Payment? {
         val full = "$title\n$text"
@@ -154,7 +163,7 @@ class PaymentParser(private val money: MoneyFormat, currency: String) {
         return if (useful) tidy(title) else ""
     }
 
-    private fun tidy(name: String): String {
+    internal fun tidy(name: String): String {
         val clean = name.trim().replace(Regex("\\s+"), " ").take(40).trim()
         if (clean.length <= 3 || clean.any { it.isLowerCase() }) return clean
         return clean.split(" ").joinToString(" ") { w -> w.lowercase().replaceFirstChar { it.uppercase() } }

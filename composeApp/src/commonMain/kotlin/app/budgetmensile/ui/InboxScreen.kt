@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import app.budgetmensile.Mood
 import app.budgetmensile.SCREENSHOT
 import app.budgetmensile.db.Pending
+import app.budgetmensile.imported
 import kotlin.math.absoluteValue
 
 /** Pagamenti letti da notifiche e screenshot. Nulla si registra senza un tocco. */
@@ -106,7 +107,7 @@ private fun PendingCard(p: Pending, state: BudgetState) = Column(Modifier.fillMa
             Text(
                 listOfNotNull(
                     t.relative(p.date, state.today),
-                    p.source_name.takeIf { p.source_id != SCREENSHOT },
+                    p.source_name.takeIf { !p.imported },
                     state.accountName(state.accountOf(p)),
                     if (income) null else state.categoryFor(p.merchant),
                 ).joinToString(" · "),
@@ -136,7 +137,7 @@ private fun PendingCard(p: Pending, state: BudgetState) = Column(Modifier.fillMa
         ) { Text(t.edit) }
         OutlinedButton(onClick = { state.flip(p) }) { Text(if (income) t.isExpense else t.isIncome) }
         TextButton(onClick = { state.dismiss(p) }) { Text(t.discard) }
-        if (p.source_id != SCREENSHOT) {
+        if (!p.imported) {
             TextButton(onClick = { excluding = true }) { Text(t.exclude(p.source_name)) }
         }
     }

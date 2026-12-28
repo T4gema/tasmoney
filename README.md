@@ -82,6 +82,8 @@ On iPhone, Tasmoney reads payments from screenshots only: iOS does not let apps 
 - **Market prices:** instruments listed in Milan update by themselves, at least 15 minutes delayed.
 - **Payments:** read from bank notifications (Android) or screenshots, on the device, always confirmed by you.
 - **App lock:** fingerprint, face or phone code, if you want it.
+- **Nothing slips through:** check an account against your bank balance, or read your bank statement (CSV or .xlsx): the app finds the payments that are missing. The file is read on the phone and not kept.
+- **Interactive guide** on first launch, always available in Settings.
 - **Eye button:** hides every amount already entered when someone is next to you. The mascot covers his eyes too.
 - **Your files:** CSV export, JSON backup, import from an .xlsx spreadsheet.
 - A Tasmanian devil who comments on your spending.

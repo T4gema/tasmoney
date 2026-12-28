@@ -108,7 +108,7 @@ private fun AccountRow(account: AccountBalance, state: BudgetState) = Row(
 }
 
 @Composable
-fun AccountScreen(account: AccountBalance, state: BudgetState) {
+fun AccountScreen(account: AccountBalance, state: BudgetState, files: FileActions) {
     val entries = state.entriesOf(account.id)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         item {
@@ -129,6 +129,20 @@ fun AccountScreen(account: AccountBalance, state: BudgetState) {
                     OutlinedButton(onClick = { state.sheet = Sheet.NewTransfer(account.id) }, Modifier.fillMaxWidth()) {
                         Text(t.transferFromHere)
                     }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(t.missingExpenses, style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { state.sheet = Sheet.CheckBalance(account.id) }, Modifier.weight(1f)) {
+                        Text(t.checkBalance, textAlign = TextAlign.Center)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            state.statementAccount = account.id
+                            files.openStatement()
+                        },
+                        Modifier.weight(1f),
+                    ) { Text(t.importStatement, textAlign = TextAlign.Center) }
                 }
             }
         }

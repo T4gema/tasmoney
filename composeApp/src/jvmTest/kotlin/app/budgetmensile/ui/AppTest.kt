@@ -33,6 +33,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ import app.budgetmensile.applyQuotes
 import app.budgetmensile.createDatabase
 import app.budgetmensile.db.BudgetDatabase
 import app.budgetmensile.deleteTrade
+import app.budgetmensile.detect
 import app.budgetmensile.pillars
 import app.budgetmensile.positions
 import app.budgetmensile.quoteRequests
@@ -83,7 +86,10 @@ import org.jetbrains.skia.Image
 class AppTest {
     private val repo = BudgetRepository(
         createDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { BudgetDatabase.Schema.create(it) }),
-    )
+    ).apply {
+        // Come chi l'ha già in uso. L'app appena installata ha i suoi test.
+        listOf("defaults" to "1", "guide" to "done", "app_lock" to "off", "quotes_wifi" to "off").forEach { (k, v) -> setAppearance(k, v) }
+    }
     private var today = LocalDate(2026, 12, 16)
     private var language = "it"
     // Prima dell'apertura della borsa: nessun aggiornamento da solo.
@@ -403,6 +409,7 @@ class AppTest {
             val sheets = listOf(
                 Sheet.EditPeriod, Sheet.EditBill(state.bills.single()), Sheet.EditAccount(state.accounts.single()), Sheet.Prices, Sheet.SortExpenses,
                 Sheet.EditHolding(state.positions.single()), Sheet.EditExpense(state.open!!.expenses.first()), Sheet.EditMovement(state.movements.first()),
+                Sheet.CheckBalance(account.id), Sheet.ReadStatement(app.budgetmensile.Statement(listOf(app.budgetmensile.Statement.Row(today, -7_770, "Cinema")))),
             )
             sheets.forEach {
                 state.sheet = it
@@ -934,6 +941,212 @@ class AppTest {
             assertNull(notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA"))
             onNodeWithText("Leggi le notifiche di pagamento").performClick()
             assertNotNull(notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA"))
+        }
+    }
+
+    private fun emptyRepo() =
+        BudgetRepository(createDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { BudgetDatabase.Schema.create(it) }))
+
+    private fun guided(state: BudgetState, files: FileActions = FileActions(), block: ComposeUiTest.() -> Unit) =
+        runDesktopComposeUiTest(412, 892) {
+            setContent { BudgetTheme(false) { App(state, files) } }
+            block()
+        }
+
+    @Test fun aNewAppStartsWithTheGuideAndEverythingOn() {
+        val fresh = emptyRepo()
+        allowed = false
+        fun open() = BudgetState(fresh, platform, { now }) { today }
+        val state = open()
+        assertEquals(0, state.guidePage)
+        // Il blocco è acceso, ma la prima volta non chiede nulla: prima la guida lo spiega.
+        assertTrue(state.appLock && !state.locked && !state.quotesOnlyOnWifi && state.autoQuotes && state.planTips && state.mascot)
+        assertEquals(false, state.canGoBack)
+        var asked = 0
+        guided(state, FileActions(openNotificationAccess = { asked++; allowed = true }, authenticate = { _, done -> done() })) {
+            shot("60-guida-ciao")
+            onNodeWithContentDescription("Diavolo della Tasmania", substring = true).performClick()
+            onNodeWithText("Toccami!").assertDoesNotExist()
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("1.200,00\u00A0€").assertIsDisplayed()
+            onNodeWithText("Telefono 700,00\u00A0€").performClick()
+            onNodeWithText("500,00\u00A0€").assertIsDisplayed()
+            shot("61-guida-budget")
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("2.500,00\u00A0€").performClick()
+            onNodeWithText("1.250,00\u00A0€").assertExists()
+            shot("62-guida-50-30-20")
+            onNodeWithText("Suggerimento 50/30/20").performScrollTo().performClick()
+            assertEquals(false, state.planTips)
+            shot("63-guida-50-30-20-fine")
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("Registra").performClick()
+            onNodeWithText("Registrata tra le spese").assertIsDisplayed()
+            onNodeWithText("Leggi le notifiche di pagamento").performScrollTo().performClick()
+            onNodeWithText("Continua").performClick()
+            assertEquals(1, asked)
+            state.refresh()
+            onNodeWithText("La lettura è attiva").performScrollTo().assertIsDisplayed()
+            shot("64-guida-pagamenti")
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("Sposta 100,00\u00A0€ nei risparmi").performClick()
+            onNodeWithText("900,00\u00A0€").assertIsDisplayed()
+            onNodeWithText("1.500,00\u00A0€").assertIsDisplayed()
+            shot("65-guida-conti")
+            onNodeWithText("Indietro").performClick()
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("Avanti").performClick()
+            onNodeWithText("Controlla il saldo").performClick()
+            onNodeWithText("Mancano 38,00\u00A0€ di spese").assertIsDisplayed()
+            onNodeWithText("Leggi l'estratto conto").performClick()
+            onNodeWithText("Palestra").assertIsDisplayed()
+            shot("69-guida-sfugge")
+            onNodeWithText("Avanti").performClick()
+            onNodeWithContentDescription("Nascondi gli importi").performClick()
+            onNodeWithText("1.200,00\u00A0€").assertDoesNotExist()
+            assertEquals(false, state.hideAmounts)
+            shot("66-guida-privacy")
+            onNodeWithText("Blocca l'app").performScrollTo().performClick()
+            assertEquals(false, state.appLock)
+            onNodeWithText("Blocca l'app").performClick()
+            onNodeWithText("Iniziamo").performClick()
+            assertNull(state.guidePage)
+            assertEquals(Sheet.NewPeriod, state.sheet)
+        }
+        // Gli esempi non lasciano nulla; la guida non torna e da qui il blocco vale.
+        assertNull(state.open)
+        assertTrue(state.accounts.isEmpty() && state.pending.isEmpty())
+        val again = open()
+        assertNull(again.guidePage)
+        assertTrue(again.locked)
+    }
+
+    @Test fun theGuideCanBeSkippedSwipedAndSeenAgain() {
+        fill()
+        screen {
+            onNodeWithContentDescription("Impostazioni").performClick()
+            onNodeWithText("Guida").performClick()
+            assertEquals(0, state.guidePage)
+            onRoot().performTouchInput { swipeLeft() }
+            waitForIdle()
+            assertEquals(1, state.guidePage)
+            state.back()
+            waitForIdle()
+            assertEquals(0, state.guidePage)
+            // Tornando indietro dalla prima pagina si è di nuovo nelle impostazioni.
+            state.back()
+            onNodeWithText("Guida").performClick()
+            onNodeWithText("Chiudi").performClick()
+            assertEquals(Screen.Settings, state.screen)
+        }
+        val fresh = BudgetState(emptyRepo(), platform, { now }) { today }
+        guided(fresh) {
+            onNodeWithText("Salta").performClick()
+            onNodeWithText("Partiamo dallo stipendio").assertIsDisplayed()
+        }
+        assertNull(fresh.sheet)
+    }
+
+    @Test fun whoAlreadyUsesTheAppKeepsTheirChoices() {
+        val old = emptyRepo()
+        old.currency = "EUR"
+        old.setAppearance("quotes_wifi", "on")
+        old.detect("banca", "Banca", app.budgetmensile.Payment(100, "Bar"), "x", now, today)
+        val state = BudgetState(old, platform, { now }) { today }
+        assertNull(state.guidePage)
+        assertEquals(listOf(false, false, true), listOf(state.appLock, state.locked, state.quotesOnlyOnWifi))
+        assertEquals(emptySet(), state.newSources)
+    }
+
+    private fun csv(text: String) = listOf(app.budgetmensile.readCsv(text.encodeToByteArray()))
+
+    @Test fun theBankStatementFindsWhatIsMissing() {
+        fill()
+        repo.addAccount("Corrente", 100_000, LocalDate(2026, 12, 1))
+        val id = repo.accounts().single().id
+        repo.addExpense(1_250, LocalDate(2026, 12, 9), "Pizza", accountId = id)
+        state.refresh()
+        var opened = 0
+        guided(state, FileActions(openStatement = { opened++ })) {
+            state.screen = Screen.Account(id)
+            shot("70-conto-manca-qualcosa")
+            onNodeWithText("Controlla il saldo").performClick()
+            onNodeWithText("Nell'app: 987,50\u00A0€").assertIsDisplayed()
+            onNode(hasSetTextAction() and hasText("Saldo in banca")).performTextInput("949,50")
+            onNodeWithText("Mancano 38,00\u00A0€ di spese").assertIsDisplayed()
+            shotSheet("71-controlla-saldo", "Saldo in banca")
+            onNodeWithText("Cercale nell'estratto conto").performScrollTo().performClick()
+            assertEquals(1, opened)
+            assertEquals(id, state.statementAccount)
+            state.readStatement(csv("Data;Descrizione;Importo\n10/12/2026;PIZZERIA;-12,50\n11/12/2026;PALESTRA;-38,00\n01/03/2026;VECCHIA;-5,00"))
+            waitForIdle()
+            onNodeWithText("Ne manca 1").assertIsDisplayed()
+            onNodeWithText("Già nell'app: 1").assertExists()
+            shotSheet("72-estratto-conto", "Ne manca 1")
+            onNodeWithText("Metti nella busta (1)").performScrollTo().performClick()
+            assertEquals(Screen.Inbox, state.screen)
+            onNodeWithText("Registra").performClick()
+            assertEquals(94_950, state.accounts.single().balanceCents)
+            state.back()
+            state.sheet = Sheet.CheckBalance(id)
+            onNode(hasSetTextAction() and hasText("Saldo in banca")).performTextInput("949,50")
+            onNodeWithText("Torna tutto!").assertIsDisplayed()
+        }
+    }
+
+    @Test fun theBalanceCanBeLoggedOrCorrected() {
+        fill()
+        repo.addAccount("Corrente", 100_000, today)
+        repo.addAccount("Carta", 5_000, today)
+        val (main, card) = repo.accounts().map { it.id }
+        state.refresh()
+        screen {
+            state.sheet = Sheet.CheckBalance(card)
+            onNode(hasSetTextAction() and hasText("Saldo in banca")).performTextInput("40")
+            onNodeWithText("Registra come spesa").performScrollTo().performClick()
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertEquals(listOf(100_000L, 4_000L), state.accounts.map { it.balanceCents })
+            state.sheet = Sheet.CheckBalance(card)
+            onNode(hasSetTextAction() and hasText("Saldo in banca")).performTextInput("60")
+            onNodeWithText("Registra come entrata").performScrollTo().performClick()
+            onNodeWithText("Salva").performScrollTo().performClick()
+            assertEquals(listOf(100_000L, 6_000L), state.accounts.map { it.balanceCents })
+            val expenses = state.open!!.expenses.size
+            state.sheet = Sheet.CheckBalance(main)
+            onNode(hasSetTextAction() and hasText("Saldo in banca")).performTextInput("900")
+            onNodeWithText("Correggi solo il saldo").performScrollTo().performClick()
+            assertEquals(listOf(90_000L, 6_000L), state.accounts.map { it.balanceCents })
+            assertEquals(expenses, state.open!!.expenses.size)
+        }
+    }
+
+    @Test fun unreadableStatementsSayWhatToDo() {
+        fill()
+        state.readStatement(null)
+        assertTrue(".xlsx" in state.message!!)
+        state.readStatement(csv("a;b\nc;d"))
+        assertTrue("data" in state.message!!)
+        assertNull(state.sheet)
+    }
+
+    @Test fun newPaymentAppsAreMarkedUntilSeen() {
+        fill()
+        screen {
+            state.screen = Screen.Settings
+            onNodeWithText("Ancora nessuna").performScrollTo().assertIsDisplayed()
+            notify("Pagamento", "Hai speso 18,32 € presso ESSELUNGA")
+            notify("Bar Sport", "2,50 € con Visa ••1234", "Wallet")
+            onNodeWithText("2 nuove app").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Wallet").assertDoesNotExist()
+            shot("67-impostazioni-app")
+            onNodeWithText("App che hanno inviato pagamenti").performClick()
+            onNodeWithText("Wallet").performClick()
+            assertEquals(true, state.sources.single { it.id == "Wallet" }.blocked)
+            shot("68-app-dei-pagamenti")
+            onNodeWithContentDescription("Indietro").performClick()
+            onNodeWithText("Attive: 1 su 2").assertIsDisplayed()
+            onNodeWithContentDescription("Indietro").performClick()
+            assertEquals(Screen.Home, state.screen)
         }
     }
 

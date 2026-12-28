@@ -1,0 +1,4 @@
+- Spese senza notifica: in ogni conto puoi controllare il saldo e leggere l'estratto conto della banca (CSV o .xlsx). L'app trova ciò che manca, tu confermi.
+- Nuova guida interattiva al primo avvio, da rivedere quando vuoi dalle Impostazioni. Spiega anche a cosa serve il 50/30/20 e come spegnerlo.
+- Le app che inviano pagamenti hanno una pagina loro, con un avviso quando ne arriva una nuova.
+- Nelle nuove installazioni il blocco dell'app parte attivo: si spegne dalle Impostazioni.

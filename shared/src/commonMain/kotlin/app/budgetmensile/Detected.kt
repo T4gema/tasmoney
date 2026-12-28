@@ -23,7 +23,7 @@ fun BudgetRepository.pending(): List<Pending> = q.pending().executeAsList()
 /** Scartati negli ultimi 60 giorni. */
 fun BudgetRepository.discarded(): List<Pending> = q.discarded(::Pending).executeAsList()
 
-fun BudgetRepository.sources(): List<Source> = q.sources().executeAsList().filter { it.id != SCREENSHOT }
+fun BudgetRepository.sources(): List<Source> = q.sources().executeAsList().filter { !isImported(it.id) }
 
 fun BudgetRepository.blockSource(id: String, blocked: Boolean) {
     q.blockSource(blocked, id)

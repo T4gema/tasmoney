@@ -1,5 +1,6 @@
 package app.budgetmensile.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -56,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,6 +96,8 @@ class FileActions(
     val openNotificationAccess: () -> Unit = {},
     val pickScreenshot: () -> Unit = {},
     val openSheet: () -> Unit = {},
+    /** L'estratto conto della banca, in CSV o .xlsx. */
+    val openStatement: () -> Unit = {},
     /** Impronta, volto o codice del telefono, con il motivo da mostrare. Chiama solo se riesce. */
     val authenticate: (reason: String, onSuccess: () -> Unit) -> Unit = { _, _ -> },
 )
@@ -102,7 +107,17 @@ fun App(state: BudgetState, files: FileActions) =
     CompositionLocalProvider(LocalStrings provides state.strings, LocalMoney provides state.shownMoney) {
         // Bloccata, la schermata non esiste proprio: nulla da intravedere né da leggere con altre app.
         val saved = rememberSaveableStateHolder()
-        if (state.locked) LockScreen(state, files) else saved.SaveableStateProvider("app") { Content(state, files) }
+        when {
+            state.locked -> LockScreen(state, files)
+            state.guidePage != null -> Guide(state, files)
+            else -> saved.SaveableStateProvider("app") { Content(state, files) }
+        }
+        if (state.explainNotifications && !state.locked) {
+            Confirm(t.readNotifications, t.readNotificationsText, t.goOn, { state.explainNotifications = false }) {
+                state.explainNotifications = false
+                files.openNotificationAccess()
+            }
+        }
     }
 
 @Composable
@@ -138,6 +153,8 @@ private fun Content(state: BudgetState, files: FileActions) {
     if (screen is Screen.Holding && position == null) LaunchedEffect(screen) { state.screen = Screen.Worth }
     val tab = screen == Screen.Worth || screen == Screen.Home || screen == Screen.Accounts || screen == Screen.History
     var addButton by remember { mutableStateOf(Rect.Zero) }
+    // Tornando dall'elenco delle app si ritrova il punto in cui si era.
+    val settingsScroll = key(screen == Screen.Settings || screen == Screen.PaymentApps) { rememberScrollState() }
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -159,6 +176,7 @@ private fun Content(state: BudgetState, files: FileActions) {
                             Screen.Inbox -> t.inbox
                             is Screen.Detail -> detail?.let { t.period(it.period) }.orEmpty()
                             Screen.Settings -> t.settings
+                            Screen.PaymentApps -> t.paymentApps
                         },
                     )
                 },
@@ -177,7 +195,7 @@ private fun Content(state: BudgetState, files: FileActions) {
                             Icon(Icons.Default.Edit, t.editAccount)
                         }
                     }
-                    if (screen != Screen.Settings) {
+                    if (screen != Screen.Settings && screen != Screen.PaymentApps) {
                         EyeButton(state)
                         IconButton(onClick = { state.visit(Screen.Settings) }) { Icon(Icons.Default.Settings, t.settings) }
                     }
@@ -206,7 +224,7 @@ private fun Content(state: BudgetState, files: FileActions) {
                 when (screen) {
                     Screen.Home -> HomeScreen(state)
                     Screen.Accounts -> AccountsScreen(state)
-                    is Screen.Account -> account?.let { AccountScreen(it, state) }
+                    is Screen.Account -> account?.let { AccountScreen(it, state, files) }
                     Screen.Worth -> WorthScreen(state, files)
                     is Screen.Holding -> position?.let { HoldingScreen(it, state) }
                     Screen.Charts -> ChartsScreen(state)
@@ -215,13 +233,14 @@ private fun Content(state: BudgetState, files: FileActions) {
                     Screen.Bills -> BillsScreen(state)
                     Screen.Expenses -> ExpensesScreen(state)
                     Screen.Inbox -> InboxScreen(state)
-                    Screen.Settings -> SettingsScreen(state, files)
+                    Screen.Settings -> SettingsScreen(state, files, settingsScroll)
+                    Screen.PaymentApps -> PaymentAppsScreen(state)
                 }
             }
         }
     }
     if (state.adding) AddMenu(state, files, addButton)
-    state.sheet?.let { BudgetSheet(it, state) }
+    state.sheet?.let { BudgetSheet(it, state, files) }
     state.pendingRestore?.let { backup ->
         Confirm(
             t.restoreTitle, t.restoreText(backup.periods.size, backup.expenses.size), t.replace,
@@ -234,12 +253,6 @@ private fun Content(state: BudgetState, files: FileActions) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (screen == Screen.Worth || screen is Screen.Holding) LaunchedEffect(lifecycle, state.quotedIsins) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { state.followPrices() }
-    }
-    if (state.explainNotifications) {
-        Confirm(t.readNotifications, t.readNotificationsText, t.goOn, { state.explainNotifications = false }) {
-            state.explainNotifications = false
-            files.openNotificationAccess()
-        }
     }
     state.pendingSheet?.let { (_, result) ->
         Confirm(t.sheetTitle, t.sheetText(result), t.importAction, { state.pendingSheet = null }, state::confirmSheet)
@@ -258,8 +271,11 @@ internal fun Confirm(title: String, text: String, action: String, onDismiss: () 
 
 /** L'occhiolino: chiuso, gli importi già inseriti non si leggono. */
 @Composable
-internal fun EyeButton(state: BudgetState, modifier: Modifier = Modifier) = IconButton(onClick = state::toggleAmounts, modifier) {
-    Icon(if (state.hideAmounts) EyeClosedIcon else EyeIcon, if (state.hideAmounts) t.showAmounts else t.hideAmounts)
+internal fun EyeButton(state: BudgetState, modifier: Modifier = Modifier) = EyeButton(state.hideAmounts, modifier, state::toggleAmounts)
+
+@Composable
+internal fun EyeButton(hidden: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = IconButton(onClick, modifier) {
+    Icon(if (hidden) EyeClosedIcon else EyeIcon, if (hidden) t.showAmounts else t.hideAmounts)
 }
 
 /** La busta dei pagamenti da confermare, con quanti sono. */
@@ -323,20 +339,33 @@ private val BankIcon = icon(
 private fun Modifier.dialogBorder() =
     border(1.5.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.extraLarge)
 
+/** Una voce che si accende e si spegne toccandola ovunque. */
 @Composable
-private fun SettingsScreen(state: BudgetState, files: FileActions) {
+internal fun SwitchItem(
+    title: String, hint: String?, checked: Boolean, enabled: Boolean = true, transparent: Boolean = false, onChange: (Boolean) -> Unit,
+) = ListItem(
+    supportingContent = hint?.let { { Text(it) } },
+    trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+    colors = if (transparent) ListItemDefaults.colors(containerColor = Color.Transparent) else ListItemDefaults.colors(),
+    modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+) { Text(title) }
+
+@Composable
+internal fun LockSwitch(state: BudgetState, files: FileActions, transparent: Boolean = false) {
+    val reason = t.appLock
+    // Anche per toglierlo: un telefono lasciato aperto non deve bastare.
+    SwitchItem(t.appLock, if (state.canLock) t.appLockHint else t.appLockMissing, state.lockActive, state.canLock, transparent) { on ->
+        files.authenticate(reason) { state.enableLock(on) }
+    }
+}
+
+@Composable
+private fun SettingsScreen(state: BudgetState, files: FileActions, scroll: ScrollState) {
     var undoing by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ListItem(
-            supportingContent = { Text(t.mascotHint) },
-            trailingContent = { Switch(checked = state.mascot, onCheckedChange = null) },
-            modifier = Modifier.toggleable(state.mascot, role = Role.Switch, onValueChange = state::enableMascot),
-        ) { Text(t.mascot) }
-        ListItem(
-            supportingContent = { Text(t.planTipsHint) },
-            trailingContent = { Switch(checked = state.planTips, onCheckedChange = null) },
-            modifier = Modifier.toggleable(state.planTips, role = Role.Switch, onValueChange = state::enablePlanTips),
-        ) { Text(t.planTips) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        Action(t.guide, t.guideHint) { state.guidePage = 0 }
+        SwitchItem(t.mascot, t.mascotHint, state.mascot, onChange = state::enableMascot)
+        SwitchItem(t.planTips, t.planTipsHint, state.planTips, onChange = state::enablePlanTips)
         Choice(t.theme, ThemeMode.entries, state.themeMode, { t.theme(it) }, state::chooseTheme)
         Choice(t.look, Look.entries, state.look, { t.look(it) }, state::chooseLook)
         var choosing by rememberSaveable { mutableStateOf(false) }
@@ -344,30 +373,18 @@ private fun SettingsScreen(state: BudgetState, files: FileActions) {
         if (choosing) CurrencyDialog(state) { choosing = false }
         if (state.canAddWidget) Action(t.addWidget, t.addWidgetHint, files.addWidget)
         HorizontalDivider()
-        ListItem(
-            supportingContent = { Text(t.autoQuotesHint) },
-            trailingContent = { Switch(checked = state.autoQuotes, onCheckedChange = null) },
-            modifier = Modifier.toggleable(state.autoQuotes, role = Role.Switch, onValueChange = state::enableAutoQuotes),
-        ) { Text(t.autoQuotes) }
-        if (state.autoQuotes) ListItem(
-            supportingContent = { Text(t.onlyWifiHint) },
-            trailingContent = { Switch(checked = state.quotesOnlyOnWifi, onCheckedChange = null) },
-            modifier = Modifier.toggleable(state.quotesOnlyOnWifi, role = Role.Switch, onValueChange = state::enableOnlyWifi),
-        ) { Text(t.onlyWifi) }
+        SwitchItem(t.autoQuotes, t.autoQuotesHint, state.autoQuotes, onChange = state::enableAutoQuotes)
+        if (state.autoQuotes) SwitchItem(t.onlyWifi, t.onlyWifiHint, state.quotesOnlyOnWifi, onChange = state::enableOnlyWifi)
         HorizontalDivider()
-        val reason = t.appLock
-        ListItem(
-            supportingContent = { Text(if (state.canLock) t.appLockHint else t.appLockMissing) },
-            trailingContent = { Switch(checked = state.appLock, onCheckedChange = null, enabled = state.canLock) },
-            // Anche per toglierlo: un telefono lasciato aperto non deve bastare.
-            modifier = Modifier.toggleable(state.appLock, enabled = state.canLock, role = Role.Switch) { on ->
-                files.authenticate(reason) { state.enableLock(on) }
-            },
-        ) { Text(t.appLock) }
+        LockSwitch(state, files)
         if (state.canReadNotifications || state.sources.isNotEmpty()) HorizontalDivider()
         PaymentSettings(state)
         HorizontalDivider()
         Action(t.exportCsv, t.exportCsvHint, files.exportCsv)
+        Action(t.importStatement, t.importStatementHint) {
+            state.statementAccount = null
+            files.openStatement()
+        }
         Action(t.importSheet, t.importSheetHint, files.openSheet)
         if (state.canUndoImport) Action(t.undoImport, t.undoImportHint) { undoing = true }
         if (undoing) Confirm(t.undoImport + "?", t.undoImportText, t.undoImport, { undoing = false }) {
@@ -402,22 +419,45 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
 
 @Composable
 private fun PaymentSettings(state: BudgetState) {
-    if (state.canReadNotifications) ListItem(
-        supportingContent = { Text(t.readNotificationsHint) },
-        trailingContent = { Switch(checked = state.readsNotifications, onCheckedChange = null) },
-        modifier = Modifier.toggleable(
-            state.readsNotifications, role = Role.Switch, onValueChange = state::enableNotifications,
-        ),
-    ) { Text(t.readNotifications) }
-    if (state.sources.isNotEmpty()) {
-        Text(t.knownApps, Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)
-        state.sources.forEach { source ->
-            ListItem(
-                supportingContent = state.accountName(source.account_id)?.let { { Text(it) } },
-                trailingContent = { Switch(checked = !source.blocked, onCheckedChange = null) },
-                modifier = Modifier.toggleable(!source.blocked, role = Role.Switch) { state.block(source.id, !it) },
-            ) { Text(source.name) }
-        }
+    if (state.canReadNotifications) {
+        SwitchItem(t.readNotifications, t.readNotificationsHint, state.readsNotifications, onChange = state::enableNotifications)
+    }
+    if (state.canReadNotifications || state.sources.isNotEmpty()) {
+        val fresh = state.newSources.size
+        ListItem(
+            supportingContent = {
+                Text(
+                    when {
+                        state.sources.isEmpty() -> t.noApps
+                        fresh > 0 -> t.newApps(fresh)
+                        else -> t.appsRead(state.sources.count { !it.blocked }, state.sources.size)
+                    },
+                )
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (fresh > 0) Badge(Modifier.clearAndSetSemantics { }) { Text("$fresh") }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                }
+            },
+            modifier = Modifier.clickable(role = Role.Button, onClick = state::openPaymentApps),
+        ) { Text(t.knownApps) }
+    }
+}
+
+/** Le app da cui sono arrivati pagamenti, con un interruttore ciascuna. */
+@Composable
+private fun PaymentAppsScreen(state: BudgetState) = LazyColumn(Modifier.fillMaxSize()) {
+    item {
+        Text(
+            if (state.sources.isEmpty()) t.noAppsHint else t.appsHint,
+            Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    items(state.sources, key = { it.id }) { source ->
+        SwitchItem(source.name, state.accountName(source.account_id), !source.blocked) { state.block(source.id, !it) }
     }
 }
 

@@ -71,6 +71,7 @@ import app.budgetmensile.PillarView
 import app.budgetmensile.Plan
 import app.budgetmensile.Position
 import app.budgetmensile.Problem
+import app.budgetmensile.Statement
 import app.budgetmensile.QUANTITY_DIGITS
 import app.budgetmensile.addHolding
 import app.budgetmensile.addPillar
@@ -104,10 +105,10 @@ private val optionalDateSaver = Saver<LocalDate?, String>({ it?.toString().orEmp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BudgetSheet(sheet: Sheet, state: BudgetState) {
+fun BudgetSheet(sheet: Sheet, state: BudgetState, files: FileActions) {
     // Il foglio è una finestra a sé: così ciò che si stava scrivendo si ritrova dopo lo sblocco.
     val saved = LocalSaveableStateRegistry.current
-    SheetWindow(state) { CompositionLocalProvider(LocalSaveableStateRegistry provides saved) { SheetContent(sheet, state) } }
+    SheetWindow(state) { CompositionLocalProvider(LocalSaveableStateRegistry provides saved) { SheetContent(sheet, state, files) } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,7 +128,7 @@ private fun SheetWindow(state: BudgetState, content: @Composable () -> Unit) = M
 ) { content() }
 
 @Composable
-private fun SheetContent(sheet: Sheet, state: BudgetState) {
+private fun SheetContent(sheet: Sheet, state: BudgetState, files: FileActions) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -135,7 +136,7 @@ private fun SheetContent(sheet: Sheet, state: BudgetState) {
         when (sheet) {
             Sheet.NewPeriod -> PeriodForm(state, editing = null)
             Sheet.EditPeriod -> PeriodForm(state, editing = state.open)
-            is Sheet.NewExpense -> ExpenseForm(state, editing = null, sheet.amount, sheet.from)
+            is Sheet.NewExpense -> ExpenseForm(state, editing = null, sheet.amount, sheet.from, sheet.account)
             is Sheet.EditExpense -> ExpenseForm(state, editing = sheet.expense)
             Sheet.NewBill -> BillForm(state, editing = null)
             is Sheet.EditBill -> BillForm(state, editing = sheet.bill)
@@ -154,6 +155,8 @@ private fun SheetContent(sheet: Sheet, state: BudgetState) {
             is Sheet.EditTrade -> state.positions.find { it.id == sheet.trade.holding_id }
                 ?.let { TradeForm(state, it, sheet.trade.amount_cents < 0, sheet.trade) }
             Sheet.Prices -> PricesForm(state)
+            is Sheet.ReadStatement -> StatementForm(state, sheet.statement)
+            is Sheet.CheckBalance -> state.accounts.find { it.id == sheet.accountId }?.let { BalanceForm(state, it, files) }
             is Sheet.EditMovement ->
                 if (sheet.movement.isTransfer) TransferForm(state, sheet.movement, null) else IncomeForm(state, sheet.movement)
         }
@@ -295,7 +298,7 @@ private fun NeedPicker(need: Boolean?, onPick: (Boolean?) -> Unit) = Column {
 }
 
 @Composable
-private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: String = "", from: Pending? = null) {
+private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: String = "", from: Pending? = null, on: Long? = null) {
     var amount by rememberSaveable { mutableStateOf((editing?.amount_cents ?: from?.amount_cents)?.let { state.money.plain(it.absoluteValue) } ?: initialAmount) }
     var refund by rememberSaveable { mutableStateOf(editing != null && editing.amount_cents < 0) }
     var note by rememberSaveable { mutableStateOf(editing?.note ?: from?.merchant.orEmpty()) }
@@ -307,7 +310,7 @@ private fun ExpenseForm(state: BudgetState, editing: Expense?, initialAmount: St
     }
     var needChosen by rememberSaveable { mutableStateOf(editing?.need != null) }
     var categoryChosen by rememberSaveable { mutableStateOf(editing != null) }
-    var account by rememberSaveable { mutableStateOf(if (editing != null) editing.account_id else from?.account_id ?: state.expenseAccount()) }
+    var account by rememberSaveable { mutableStateOf(if (editing != null) editing.account_id else from?.account_id ?: on ?: state.expenseAccount()) }
     var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(editing?.date ?: from?.date ?: state.today) }
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }
 
@@ -474,14 +477,14 @@ private fun AccountForm(state: BudgetState, editing: AccountBalance?, inPillar: 
 private fun IncomeForm(state: BudgetState, editing: Movement?, new: Sheet.NewIncome = Sheet.NewIncome()) {
     val from = new.from
     val salaryNote = t.salaryNote
-    var amount by rememberSaveable { mutableStateOf((editing?.amount_cents ?: from?.amount_cents)?.let { state.money.plain(it.absoluteValue) }.orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf((editing?.amount_cents ?: from?.amount_cents)?.let { state.money.plain(it.absoluteValue) } ?: new.amount) }
     var note by rememberSaveable { mutableStateOf(editing?.note ?: from?.merchant ?: if (new.salary) salaryNote else "") }
-    var account by rememberSaveable { mutableStateOf(if (editing != null) editing.to_id else from?.account_id ?: state.incomeAccount()) }
+    var account by rememberSaveable { mutableStateOf(if (editing != null) editing.to_id else from?.account_id ?: new.account ?: state.incomeAccount()) }
     var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(editing?.date ?: from?.date ?: new.date ?: state.today) }
     var error by rememberSaveable { mutableStateOf<Problem?>(null) }
 
     Title(if (editing == null) t.newIncome else t.editIncome)
-    AmountField(amount, t.amount) { amount = it; error = null }
+    AmountField(amount, t.amount, secret = editing != null || from != null) { amount = it; error = null }
     TextField(note, t.note, t.incomeHint) { note = it }
     Column {
         AccountPicker(t.account, account, state) { account = it }
@@ -749,6 +752,90 @@ private fun PricesForm(state: BudgetState) {
             prices.forEach { (id, price) -> updatePrice(id, price!!, state.today) }
         }
     }
+}
+
+/** Quanto dell'estratto conto manca nell'app, prima di aggiungerlo ai pagamenti da confermare. */
+@Composable
+private fun StatementForm(state: BudgetState, statement: Statement) {
+    var account by rememberSaveable { mutableStateOf(state.statementAccount ?: state.expenseAccount()) }
+    var inverted by rememberSaveable { mutableStateOf(false) }
+    val read = remember(statement, inverted) { if (inverted) statement.inverted() else statement }
+    val check = remember(read, account, state.pending) { state.check(read, account) }
+    val (spent, received) = check.fresh.partition { it.cents < 0 }
+
+    Title(t.statement)
+    Hint(t.statementRead(read.rows.size, read.rows.minOf { it.date }, read.rows.maxOf { it.date }))
+    AccountPicker(t.account, account, state) { account = it }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(t.statementMissing(check.fresh.size), style = MaterialTheme.typography.titleMedium)
+        if (spent.isNotEmpty()) Text(t.statementSpent(spent.size, money(-spent.sumOf { it.cents })))
+        if (received.isNotEmpty()) Text(t.statementReceived(received.size, money(received.sumOf { it.cents })))
+        if (check.known > 0) Hint(t.statementKnown(check.known))
+        if (check.old > 0) Hint(t.statementOld(check.old))
+        if (read.skipped > 0) Hint(t.statementSkipped(read.skipped))
+    }
+    check.fresh.take(PREVIEW).forEach { row ->
+        Row {
+            Text(row.text.ifEmpty { t.unknownShop } + " · " + t.short(row.date), Modifier.weight(1f))
+            Text(money(row.cents), color = signed(row.cents), fontWeight = FontWeight.Bold)
+        }
+    }
+    if (check.fresh.size > PREVIEW) Hint(t.andMore(check.fresh.size - PREVIEW))
+    Toggle(t.swapSigns, inverted) { inverted = it }
+    if (check.fresh.isEmpty()) Button(onClick = { state.sheet = null }, Modifier.fillMaxWidth()) { Text("OK") }
+    else {
+        Hint(t.statementNext)
+        Button(onClick = { state.importStatement(read, account) }, Modifier.fillMaxWidth()) { Text(t.toEnvelope(check.fresh.size)) }
+    }
+}
+
+private const val PREVIEW = 4
+
+/** Il saldo della banca contro quello dell'app: la differenza è ciò che è sfuggito. */
+@Composable
+private fun BalanceForm(state: BudgetState, account: AccountBalance, files: FileActions) {
+    var amount by rememberSaveable { mutableStateOf("") }
+    var negative by rememberSaveable { mutableStateOf(account.balanceCents < 0) }
+    var error by rememberSaveable { mutableStateOf<Problem?>(null) }
+    val real = state.money.parse(amount)?.let { if (negative) -it else it }
+
+    Title(t.checkBalance + ": " + account.name)
+    Text(t.balanceInApp(money(account.balanceCents)))
+    AmountField(amount, t.balanceInBank, secret = false) { amount = it; error = null }
+    Toggle(t.negativeBalance, negative) { negative = it; error = null }
+    val waiting = state.pending.count { it.account_id == null || it.account_id == account.id }
+    if (waiting > 0) Hint(t.balanceWaiting(waiting))
+    ErrorLine(error)
+    if (real == null) {
+        Hint(t.checkBalanceHint)
+        return
+    }
+    val missing = account.balanceCents - real
+    if (missing == 0L) {
+        Text(t.balanceRight, style = MaterialTheme.typography.titleMedium)
+        Button(onClick = { state.sheet = null }, Modifier.fillMaxWidth()) { Text("OK") }
+        return
+    }
+    val gap = state.money.plain(missing.absoluteValue)
+    Text(
+        if (missing > 0) t.missingSpent(money(missing)) else t.missingReceived(money(-missing)),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Button(
+        onClick = {
+            state.sheet = null
+            state.statementAccount = account.id
+            files.openStatement()
+        },
+        Modifier.fillMaxWidth(),
+    ) { Text(t.findInStatement) }
+    OutlinedButton(
+        onClick = {
+            state.sheet = if (missing > 0) Sheet.NewExpense(gap, account = account.id) else Sheet.NewIncome(amount = gap, account = account.id)
+        },
+        Modifier.fillMaxWidth(),
+    ) { Text(if (missing > 0) t.logAsExpense else t.logAsIncome) }
+    TextButton(onClick = { error = state.correctBalance(account, real) }, Modifier.fillMaxWidth()) { Text(t.onlyCorrect) }
 }
 
 /** Non compare finché non ci sono conti. Toccare il conto scelto lo toglie. */

@@ -173,6 +173,28 @@ class BudgetRepository(database: BudgetDatabase, internal val clock: Clock = Clo
         q.setSetting(key, value)
     }
 
+    /**
+     * Alla prima apertura di questa versione. In un'app nuova parte tutto acceso, tranne "Solo con il Wi-Fi";
+     * chi la usava già tiene ciò che vedeva, senza la guida e senza un blocco comparso da solo.
+     */
+    fun prepareDefaults() {
+        if (appearance("defaults") != null) return
+        val sources = sources()
+        q.transaction {
+            if (currency != null || sources.isNotEmpty() || q.allPeriods().executeAsList().isNotEmpty()) {
+                if (appearance("app_lock") == null) setAppearance("app_lock", "off")
+                setAppearance("guide", "done")
+                seenSources = sources.map { it.id }.toSet()
+            }
+            setAppearance("defaults", "1")
+        }
+    }
+
+    /** Le app dei pagamenti già viste nelle impostazioni. */
+    var seenSources: Set<String>
+        get() = appearance("seen_sources").orEmpty().split("\n").filter { it.isNotEmpty() }.toSet()
+        set(value) = setAppearance("seen_sources", value.joinToString("\n"))
+
     /** Codice ISO della valuta; null finché non è stata scelta. Cambiarla non converte gli importi. */
     var currency: String?
         get() = q.setting("currency").executeAsOneOrNull()
