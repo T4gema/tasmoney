@@ -13,6 +13,7 @@ xcrun simctl terminate "$SIM" $ID
 DATI=$(xcrun simctl get_app_container "$SIM" $ID data)
 DB=$(find "$DATI" -name budget.db)
 sqlite3 "$DB" <<'SQL'
+INSERT OR REPLACE INTO setting(key, value) VALUES ('guide', 'done');
 INSERT INTO period(start_date, next_payday, budget_cents) VALUES (date('now','-5 day'), date('now','+25 day'), 120000);
 INSERT INTO expense(period_id, amount_cents, note, date, created_at) VALUES (1, 4250, 'Spesa', date('now'), 1), (1, 1890, 'Pizza', date('now','-1 day'), 1);
 INSERT INTO account(name, opening_cents, opened_on, opened_at) VALUES ('Conto', 250000, date('now','-5 day'), 1);
